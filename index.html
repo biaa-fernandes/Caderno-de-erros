@@ -52,6 +52,26 @@
 
   <!-- HEADER PRINCIPAL -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <!-- BARRA DE CONTEXTO: SELETOR DE CONCURSO / EDITAL -->
+  <div class="bg-slate-900 text-slate-200 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-slate-400 font-medium flex items-center gap-1">
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i> Edital:
+        </span>
+
+        <!-- Os botões dos concursos serão desenhados aqui -->
+        <div id="seletor-concursos" class="flex flex-wrap items-center gap-1"></div>
+
+        <button onclick="criarNovoConcurso()" class="px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1" title="Adicionar outro concurso">
+          <i data-lucide="plus" class="w-3 h-3"></i> Novo Edital
+        </button>
+      </div>
+
+      <!-- Aviso visual quando estiver olhando um concurso arquivado -->
+      <div id="badge-status-edital"></div>
+    </div>
+  </div>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
@@ -246,7 +266,7 @@
 
       <!-- SUB-VIEW C: MODO RESOLUÇÃO "PAPEL & CANETA" -->
       <div id="rg-sub-resolver" class="hidden space-y-5">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sticky top-[68px] z-20">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sticky top-[104px] z-20">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <button onclick="sairModoResolucao()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Salvar rascunho e voltar">
@@ -829,6 +849,72 @@
     let cronometroPausado = false;
     let chartEvolucaoRodadas = null;
     let chartEvolucaoMaterias = null;
+
+    // =========================================================================
+    // SELETOR DE CONCURSOS (ESTRUTURA VISUAL — PASSO 1)
+    // =========================================================================
+    let concursoAtivoId = 'novo-concurso';
+
+    // Lista inicial (no Passo 2 ela será conectada aos dados isolados de cada edital)
+    let concursosDisponiveis = [
+      { id: 'novo-concurso', nome: 'Novo Edital (Ativo)', arquivado: false },
+      { id: 'transpetro', nome: 'Transpetro (06/12/2026)', arquivado: true }
+    ];
+
+    function renderSeletorConcursos() {
+      const container = document.getElementById('seletor-concursos');
+      const badgeStatus = document.getElementById('badge-status-edital');
+      if (!container) return;
+
+      container.innerHTML = concursosDisponiveis.map(c => {
+        const ativo = c.id === concursoAtivoId;
+        const estiloAtivo = ativo
+          ? 'bg-indigo-600 text-white font-semibold shadow-2xs'
+          : 'text-slate-300 hover:text-white hover:bg-slate-800';
+
+        return `
+          <button onclick="trocarConcurso('${c.id}')"
+                  class="px-2.5 py-1 rounded-md text-xs transition flex items-center gap-1.5 ${estiloAtivo}">
+            <i data-lucide="${c.arquivado ? 'archive' : 'target'}" class="w-3 h-3"></i>
+            ${escapeHtml(c.nome)}
+          </button>
+        `;
+      }).join('');
+
+      const atual = concursosDisponiveis.find(c => c.id === concursoAtivoId);
+      if (badgeStatus && atual) {
+        badgeStatus.innerHTML = atual.arquivado
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-medium">Modo Arquivo (Prova Realizada)</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium">Foco Atual</span>`;
+      }
+
+      lucide.createIcons();
+    }
+
+    function trocarConcurso(id) {
+      if (concursoAtivoId === id) return;
+      concursoAtivoId = id;
+      renderSeletorConcursos();
+
+      const atual = concursosDisponiveis.find(c => c.id === id);
+      if (atual) {
+        mostrarToast(`Edital alternado para: ${atual.nome}`);
+      }
+    }
+
+    function criarNovoConcurso() {
+      const nome = prompt('Nome do novo concurso/edital (ex: BNDES, Petrobras, Banco do Brasil):');
+      if (!nome || !nome.trim()) return;
+
+      const novoId = gerarId('conc');
+      concursosDisponiveis.unshift({
+        id: novoId,
+        nome: nome.trim(),
+        arquivado: false
+      });
+
+      trocarConcurso(novoId);
+    }
 
     // Normalizador universal: aceita tanto o JSON da versão anterior (disciplines, errors, sessions, errorReasons)
     // quanto o formato novo (rodadasGuiadas) sem perder nenhum dado.
@@ -3177,7 +3263,8 @@ E) R$ 11.576,25`;
       reader.readAsText(file);
     }
 
-    // INICIALIZAÇÃO
+   // INICIALIZAÇÃO
+    renderSeletorConcursos();
     atualizarBadgesGlobais();
     navegar('rodadas-guiadas');
   </script>
