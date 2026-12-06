@@ -396,7 +396,7 @@
             <option value="Conhecimentos Básicos">Conhecimentos Básicos</option>
             <option value="Conhecimentos Específicos" selected>Conhecimentos Específicos</option>
           </select>
-          <input type="text" id="nova-materia-nome" placeholder="Nova matéria..." class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500" />
+          <input type="text" id="nova-materia-nome" onkeydown="if(event.key==='Enter') adicionarMateria()" placeholder="Digite o nome da nova matéria..." class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500" />
           <button onclick="adicionarMateria()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-1.5 transition">
             <i data-lucide="folder-plus" class="w-4 h-4"></i> Adicionar
           </button>
@@ -3132,7 +3132,11 @@ E) R$ 11.576,25`;
       const input = document.getElementById('nova-materia-nome');
       const cat = document.getElementById('nova-materia-categoria').value;
       const name = input.value.trim();
-      if (!name) return;
+      if (!name) {
+        mostrarToast('Digite o nome da matéria no campo ao lado antes de clicar em Adicionar.', 'aviso');
+        input.focus();
+        return;
+      }
       estado.disciplines.push({
         id: gerarId('disc'),
         name,
@@ -3343,15 +3347,6 @@ E) R$ 11.576,25`;
       fecharModal('modal-importar-materias');
       renderMaterias();
       mostrarToast(`Importação concluída: ${qtdMateriasNovas} matéria(s) e ${qtdTopicosImportados} tópico(s) adicionados!`);
-    }
-
-    function removerTopico(discId, tIdx) {
-      const disc = getDisciplina(discId);
-      if (disc) {
-        disc.topics.splice(tIdx, 1);
-        salvarEstado();
-        renderMaterias();
-      }
     }
 
     // =========================================================================
