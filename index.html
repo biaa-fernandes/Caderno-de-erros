@@ -389,6 +389,9 @@
           <p class="text-sm text-slate-500">Suas disciplinas, tópicos, resumos salvos e progresso de estudo.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button onclick="abrirModalImportarMaterias()" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-sm font-semibold rounded-xl flex items-center gap-1.5 transition">
+            <i data-lucide="copy-plus" class="w-4 h-4"></i> Reaproveitar de Outro Edital
+          </button>
           <select id="nova-materia-categoria" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
             <option value="Conhecimentos Básicos">Conhecimentos Básicos</option>
             <option value="Conhecimentos Específicos" selected>Conhecimentos Específicos</option>
@@ -623,6 +626,51 @@
       </div>
     </div>
   </div>
+
+  <!-- =======================================================================
+       MODAL: REAPROVEITAR MATÉRIAS DE OUTRO EDITAL
+  ======================================================================== -->
+  <div id="modal-importar-materias" onclick="if(event.target===this) fecharModal('modal-importar-materias')" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Reaproveitar Matérias & Resumos</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Selecione apenas as disciplinas e tópicos que também caem neste novo edital.</p>
+        </div>
+        <button onclick="fecharModal('modal-importar-materias')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-6 py-3 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <label for="imp-mat-concurso-origem" class="text-xs font-semibold text-slate-700">Copiar de:</label>
+          <select id="imp-mat-concurso-origem" onchange="renderListaImportacaoMaterias()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-800 outline-none focus:border-indigo-500"></select>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button type="button" onclick="selecionarTodasImportacaoMaterias(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">Marcar todas</button>
+          <button type="button" onclick="selecionarTodasImportacaoMaterias(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">Desmarcar todas</button>
+        </div>
+      </div>
+
+      <div id="imp-mat-lista-disciplinas" class="p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50/50"></div>
+
+      <div class="px-6 py-4 border-t border-slate-200 bg-white space-y-3">
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input type="checkbox" id="imp-mat-manter-resumos" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>Copiar também os <strong>resumos e tabelas salvos</strong> dentro dos tópicos (os contadores de questões e acertos começam zerados)</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2">
+          <button onclick="fecharModal('modal-importar-materias')" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+          <button onclick="confirmarImportacaoMaterias()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition">
+            <i data-lucide="check" class="w-4 h-4"></i> Importar Selecionadas
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- =======================================================================
        JAVASCRIPT COMPLETO DA APLICAÇÃO
   ======================================================================== -->
@@ -3016,8 +3064,28 @@ E) R$ 11.576,25`;
     // =========================================================================
     // MATÉRIAS E TÓPICOS DO EDITAL
     // =========================================================================
+    // =========================================================================
+    // MATÉRIAS E TÓPICOS DO EDITAL
+    // =========================================================================
     function renderMaterias() {
       const grid = document.getElementById('grid-materias');
+      if (!estado.disciplines.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+              <i data-lucide="folder-tree" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">Nenhuma matéria cadastrada neste edital</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">Adicione disciplinas manualmente acima ou importe matérias, subtópicos e resumos que você já organizou em outro concurso.</p>
+            <button onclick="abrirModalImportarMaterias()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm inline-flex items-center gap-2 transition">
+              <i data-lucide="copy-plus" class="w-4 h-4"></i> Reaproveitar de Outro Edital
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
       grid.innerHTML = estado.disciplines.map(d => `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex items-start justify-between gap-2">
@@ -3056,6 +3124,8 @@ E) R$ 11.576,25`;
           </div>
         </div>
       `).join('');
+
+      lucide.createIcons();
     }
 
     function adicionarMateria() {
@@ -3104,6 +3174,175 @@ E) R$ 11.576,25`;
         salvarEstado();
         renderMaterias();
       }
+    }
+
+    function removerTopico(discId, tIdx) {
+      const disc = getDisciplina(discId);
+      if (disc) {
+        disc.topics.splice(tIdx, 1);
+        salvarEstado();
+        renderMaterias();
+      }
+    }
+
+    function abrirModalImportarMaterias() {
+      const outrosConcursos = appStore.concursos.filter(c => c.id !== appStore.concursoAtivoId);
+      if (!outrosConcursos.length) {
+        mostrarToast('Não há outro edital cadastrado para importar matérias.', 'aviso');
+        return;
+      }
+
+      const selOrigem = document.getElementById('imp-mat-concurso-origem');
+      selOrigem.innerHTML = outrosConcursos
+        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nome)}</option>`)
+        .join('');
+
+      const temTranspetro = outrosConcursos.some(c => c.id === 'transpetro');
+      if (temTranspetro) selOrigem.value = 'transpetro';
+
+      renderListaImportacaoMaterias();
+      document.getElementById('modal-importar-materias').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderListaImportacaoMaterias() {
+      const origemId = document.getElementById('imp-mat-concurso-origem').value;
+      const dadosOrigem = appStore.dadosPorConcurso[origemId];
+      const container = document.getElementById('imp-mat-lista-disciplinas');
+
+      if (!dadosOrigem || !dadosOrigem.disciplines || !dadosOrigem.disciplines.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500 text-center py-8">O edital selecionado não possui matérias cadastradas.</p>`;
+        return;
+      }
+
+      container.innerHTML = dadosOrigem.disciplines.map((d, dIdx) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+          <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" id="imp-disc-${dIdx}" onchange="toggleTodosTopicosImportacao(${dIdx}, this.checked)"
+                     class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(d.color || '#4f46e5')}"></span>
+              <span class="font-bold text-sm text-slate-900">${escapeHtml(d.name)}</span>
+            </div>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              ${escapeHtml(d.category)} • ${d.topics.length} tópico(s)
+            </span>
+          </label>
+
+          ${d.topics.length ? `
+            <div class="pl-6 pt-1 space-y-1.5 border-l-2 border-slate-100 ml-2">
+              ${d.topics.map((t, tIdx) => `
+                <label class="flex items-start justify-between gap-2 text-xs text-slate-700 hover:bg-slate-50 p-1.5 rounded-lg cursor-pointer">
+                  <span class="flex items-start gap-2">
+                    <input type="checkbox" class="imp-top-check-${dIdx} mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
+                           data-disc-idx="${dIdx}" data-top-idx="${tIdx}"
+                           onchange="sincronizarCheckDisciplina(${dIdx})" />
+                    <span>${escapeHtml(t.name)}</span>
+                  </span>
+                  ${t.notesHtml && t.notesHtml.trim() ? `
+                    <span class="shrink-0 px-1.5 py-0.5 text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 rounded">
+                      Com resumo
+                    </span>
+                  ` : ''}
+                </label>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function toggleTodosTopicosImportacao(dIdx, marcado) {
+      document.querySelectorAll(`.imp-top-check-${dIdx}`).forEach(cb => {
+        cb.checked = marcado;
+      });
+    }
+
+    function sincronizarCheckDisciplina(dIdx) {
+      const checks = Array.from(document.querySelectorAll(`.imp-top-check-${dIdx}`));
+      const discCheck = document.getElementById(`imp-disc-${dIdx}`);
+      if (!discCheck || !checks.length) return;
+      discCheck.checked = checks.some(cb => cb.checked);
+    }
+
+    function selecionarTodasImportacaoMaterias(marcar) {
+      const origemId = document.getElementById('imp-mat-concurso-origem').value;
+      const dadosOrigem = appStore.dadosPorConcurso[origemId];
+      if (!dadosOrigem) return;
+
+      dadosOrigem.disciplines.forEach((_, dIdx) => {
+        const discCheck = document.getElementById(`imp-disc-${dIdx}`);
+        if (discCheck) discCheck.checked = marcar;
+        toggleTodosTopicosImportacao(dIdx, marcar);
+      });
+    }
+
+    function confirmarImportacaoMaterias() {
+      const origemId = document.getElementById('imp-mat-concurso-origem').value;
+      const dadosOrigem = appStore.dadosPorConcurso[origemId];
+      const manterResumos = document.getElementById('imp-mat-manter-resumos').checked;
+      if (!dadosOrigem) return;
+
+      let qtdMateriasNovas = 0;
+      let qtdTopicosImportados = 0;
+
+      dadosOrigem.disciplines.forEach((discOrigem, dIdx) => {
+        const checksTopicos = Array.from(document.querySelectorAll(`.imp-top-check-${dIdx}:checked`));
+        const discMarcada = document.getElementById(`imp-disc-${dIdx}`)?.checked;
+
+        if (!checksTopicos.length && !discMarcada) return;
+
+        let discDestino = estado.disciplines.find(
+          d => d.name.trim().toLowerCase() === discOrigem.name.trim().toLowerCase()
+        );
+
+        if (!discDestino) {
+          discDestino = {
+            id: gerarId('disc'),
+            name: discOrigem.name,
+            category: discOrigem.category,
+            color: discOrigem.color || '#4f46e5',
+            expanded: false,
+            topics: []
+          };
+          estado.disciplines.push(discDestino);
+          qtdMateriasNovas++;
+        }
+
+        checksTopicos.forEach(cb => {
+          const tIdx = parseInt(cb.dataset.topIdx, 10);
+          const topOrigem = discOrigem.topics[tIdx];
+          if (!topOrigem) return;
+
+          const jaExisteTopico = discDestino.topics.some(
+            t => t.name.trim().toLowerCase() === topOrigem.name.trim().toLowerCase()
+          );
+          if (jaExisteTopico) return;
+
+          discDestino.topics.push({
+            id: gerarId('top'),
+            name: topOrigem.name,
+            aula: false,
+            revisao: false,
+            questoes: 0,
+            acertos: 0,
+            lastStudy: '',
+            tagColor: 'none',
+            notesHtml: manterResumos ? (topOrigem.notesHtml || '') : ''
+          });
+          qtdTopicosImportados++;
+        });
+      });
+
+      if (qtdMateriasNovas === 0 && qtdTopicosImportados === 0) {
+        mostrarToast('Selecione ao menos uma matéria ou tópico novo para importar.', 'aviso');
+        return;
+      }
+
+      salvarEstado();
+      fecharModal('modal-importar-materias');
+      renderMaterias();
+      mostrarToast(`Importação concluída: ${qtdMateriasNovas} matéria(s) e ${qtdTopicosImportados} tópico(s) adicionados!`);
     }
 
     function removerTopico(discId, tIdx) {
