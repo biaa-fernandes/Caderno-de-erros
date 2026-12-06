@@ -194,17 +194,20 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
 
     <!-- =====================================================================
-         ABA 1: PAINEL GERAL
+         ABA 1: PAINEL GERAL (ENRIQUECIDO COM INDICADORES DA EVOLUÇÃO)
     ====================================================================== -->
     <section id="view-painel" class="view-section space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold text-slate-900">Visão Geral dos Estudos</h2>
-          <p class="text-sm text-slate-500">Acompanhe seu ritmo de resolução, taxa de acertos e pendências no Caderno de Erros.</p>
+          <p class="text-sm text-slate-500">Resumo consolidado de ritmo, tempo líquido, progresso no edital e pendências.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button onclick="abrirImportadorLote()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center gap-2 transition">
             <i data-lucide="file-plus-2" class="w-4 h-4"></i> Colar Nova Rodada
+          </button>
+          <button onclick="abrirModalSalvarEstudo(0)" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center gap-2 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Registrar Estudo
           </button>
           <button onclick="navegar('erros')" class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-medium rounded-xl flex items-center gap-2 transition">
             <i data-lucide="brain" class="w-4 h-4 text-rose-500"></i> Revisar Erros
@@ -212,8 +215,33 @@
         </div>
       </div>
 
-      <!-- KPIs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="painel-kpis"></div>
+      <!-- KPIs PRINCIPAIS (6 CARDS) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4" id="painel-kpis"></div>
+
+      <!-- FAIXA DA EVOLUÇÃO: TEMPO POR CATEGORIA + TÓPICOS DE ATENÇÃO -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- TEMPO POR CATEGORIA -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-purple-600"></i> Tempo por Categoria
+            </h3>
+            <button onclick="navegar('evolucao')" class="text-xs font-semibold text-indigo-600 hover:underline">Ver gráficos →</button>
+          </div>
+          <div id="painel-categorias-resumo" class="space-y-3"></div>
+        </div>
+
+        <!-- TOP 4 TÓPICOS COM MENOR APROVEITAMENTO -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500"></i> Tópicos Prioritários (Menor Aproveitamento)
+            </h3>
+            <button onclick="navegar('evolucao')" class="text-xs font-semibold text-indigo-600 hover:underline">Ranking completo →</button>
+          </div>
+          <div id="painel-piores-topicos" class="space-y-2"></div>
+        </div>
+      </div>
 
       <!-- DESEMPENHO POR MATÉRIA + PENDÊNCIAS -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -230,11 +258,14 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h3 class="font-bold text-slate-800 flex items-center gap-2 mb-3">
-              <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i> Pendências Prioritárias
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i> Pendências & Atalhos
             </h3>
             <div id="painel-pendencias" class="space-y-2.5 text-sm"></div>
           </div>
-          <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="mt-5 pt-4 border-t border-slate-100 space-y-2">
+            <button onclick="navegar('resumos')" class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+              <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i> Abrir Resumos & Conteúdos
+            </button>
             <button onclick="abrirImportadorLote()" class="w-full py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
               <i data-lucide="clipboard-paste" class="w-4 h-4"></i> Importar Bateria do Word / QConcursos
             </button>
@@ -4044,50 +4075,171 @@ E) R$ 11.576,25`;
       const errosAtivos = estado.errors.filter(e => e.status !== 'Superado').length;
       const sessoesConcluidas = estado.sessions.length;
 
+      // Métricas consolidadas da Evolução (Tempo, Constância e Progresso no Edital)
+      const minutosTotais = estado.sessions.reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
+      const datasEstudoSet = new Set(
+        estado.sessions
+          .filter(s => (s.durationMinutes || 0) > 0 || (s.questionsCount || 0) > 0)
+          .map(s => s.date)
+          .filter(Boolean)
+      );
+      const diasEstudados = datasEstudoSet.size;
+      const mediaMinPorDia = diasEstudados > 0 ? Math.round(minutosTotais / diasEstudados) : 0;
+
+      // Constância desde o 1º estudo registrado
+      const agora = new Date();
+      const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 12, 0, 0);
+      const datasValidas = [...datasEstudoSet].map(parseDataLocal).filter(Boolean);
+      let constanciaPct = 0;
+      let diasJanela = 0;
+      if (datasValidas.length) {
+        const primeiraData = new Date(Math.min(...datasValidas.map(d => d.getTime())));
+        diasJanela = Math.max(1, Math.round((hoje - primeiraData) / 86400000) + 1);
+        constanciaPct = Math.min(100, Math.round((diasEstudados / diasJanela) * 100));
+      }
+
+      // Progresso no edital
+      let totalTopicosEdital = 0;
+      let topicosConcluidos = 0;
+      estado.disciplines.forEach(d => d.topics.forEach(t => {
+        totalTopicosEdital++;
+        if (t.aula) topicosConcluidos++;
+      }));
+      const pctEdital = totalTopicosEdital > 0 ? Math.round((topicosConcluidos / totalTopicosEdital) * 100) : 0;
+
+      // 6 KPIs principais
       document.getElementById('painel-kpis').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span class="text-xs font-semibold text-slate-500 uppercase">Questões Resolvidas</span>
-          <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalQuestoes}</div>
-          <span class="text-xs text-slate-400">${sessoesConcluidas} sessão(ões) / rodada(s)</span>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Tempo Total</span>
+          <div class="text-xl font-extrabold text-slate-900 mt-1">${formatarMinutosTexto(minutosTotais)}</div>
+          <span class="text-[11px] text-slate-400">Média ${formatarMinutosTexto(mediaMinPorDia)}/dia</span>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span class="text-xs font-semibold text-slate-500 uppercase">Aproveitamento Geral</span>
-          <div class="text-2xl font-extrabold text-emerald-600 mt-1">${mediaAcerto}%</div>
-          <span class="text-xs text-slate-400">${totalAcertos} acertos totais</span>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Constância</span>
+          <div class="text-xl font-extrabold text-indigo-600 mt-1">${constanciaPct}%</div>
+          <span class="text-[11px] text-slate-400">${diasEstudados} de ${diasJanela || 0} dia(s)</span>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span class="text-xs font-semibold text-slate-500 uppercase">Caderno de Erros Ativo</span>
-          <div class="text-2xl font-extrabold text-rose-600 mt-1">${errosAtivos}</div>
-          <span class="text-xs text-slate-400">Questões pendentes de revisão</span>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Edital Concluído</span>
+          <div class="text-xl font-extrabold text-emerald-600 mt-1">${pctEdital}%</div>
+          <span class="text-[11px] text-slate-400">${topicosConcluidos}/${totalTopicosEdital} tópicos</span>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span class="text-xs font-semibold text-slate-500 uppercase">Rodadas em Andamento</span>
-          <div class="text-2xl font-extrabold text-indigo-600 mt-1">${estado.rodadasGuiadas.filter(r => r.status === 'em_andamento').length}</div>
-          <span class="text-xs text-slate-400">Prontas no Papel & Caneta</span>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Questões</span>
+          <div class="text-xl font-extrabold text-slate-900 mt-1">${totalQuestoes}</div>
+          <span class="text-[11px] text-slate-400">${sessoesConcluidas} sessão(ões)</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Aproveitamento</span>
+          <div class="text-xl font-extrabold ${mediaAcerto >= 75 ? 'text-emerald-600' : 'text-amber-600'} mt-1">${mediaAcerto}%</div>
+          <span class="text-[11px] text-slate-400">${totalAcertos} acertos totais</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <span class="text-[11px] font-bold text-slate-500 uppercase">Erros Ativos</span>
+          <div class="text-xl font-extrabold text-rose-600 mt-1">${errosAtivos}</div>
+          <span class="text-[11px] text-slate-400">Para revisar</span>
         </div>
       `;
 
-      const listaMat = document.getElementById('painel-materias-lista');
-      listaMat.innerHTML = estado.disciplines.map(d => {
-        const { totalQ, totalA } = calcularEstatisticasDisciplina(d);
-        const pct = totalQ > 0 ? Math.round((totalA / totalQ) * 100) : 0;
+      // Tempo por Categoria (Teoria, Revisão, Questões)
+      const catMin = { Teoria: 0, 'Revisão': 0, 'Questões': 0 };
+      estado.sessions.forEach(s => {
+        const c = s.category || 'Questões';
+        if (catMin[c] !== undefined) catMin[c] += (s.durationMinutes || 0);
+        else catMin['Questões'] += (s.durationMinutes || 0);
+      });
+      const totalCat = catMin.Teoria + catMin['Revisão'] + catMin['Questões'];
+      const cats = [
+        { nome: 'Teoria', cor: 'bg-purple-600', dot: '#7c3aed', min: catMin.Teoria },
+        { nome: 'Revisão', cor: 'bg-rose-500', dot: '#ef4444', min: catMin['Revisão'] },
+        { nome: 'Questões', cor: 'bg-emerald-500', dot: '#22c55e', min: catMin['Questões'] }
+      ];
 
-        return `
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs font-semibold">
-              <span class="text-slate-700">${escapeHtml(d.name)}</span>
-              <span class="text-slate-500">${totalQ > 0 ? `${pct}% (${totalA}/${totalQ})` : 'Sem questões ainda'}</span>
+      document.getElementById('painel-categorias-resumo').innerHTML = `
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
+          ${totalCat > 0 ? cats.map(c => {
+            const w = Math.round((c.min / totalCat) * 100);
+            return w > 0 ? `<div class="${c.cor} h-full" style="width:${w}%" title="${c.nome}: ${w}%"></div>` : '';
+          }).join('') : ''}
+        </div>
+        <div class="space-y-2 text-xs">
+          ${cats.map(c => {
+            const pct = totalCat > 0 ? Math.round((c.min / totalCat) * 100) : 0;
+            return `
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 font-medium text-slate-700">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color:${c.dot}"></span>
+                  ${c.nome}
+                </span>
+                <span class="text-slate-600 font-semibold">${pct}% <span class="text-slate-400 font-normal">(${formatarMinutosTexto(c.min)})</span></span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      // Tópicos prioritários (do menor aproveitamento para o maior)
+      const topicosComQuestoes = [];
+      estado.disciplines.forEach(d => {
+        d.topics.forEach(t => {
+          if ((t.questoes || 0) > 0) {
+            topicosComQuestoes.push({
+              disciplina: d.name,
+              topico: t.name,
+              questoes: t.questoes,
+              acertos: t.acertos || 0,
+              pct: Math.round(((t.acertos || 0) / t.questoes) * 100)
+            });
+          }
+        });
+      });
+      topicosComQuestoes.sort((a, b) => a.pct - b.pct || b.questoes - a.questoes);
+
+      const elPiores = document.getElementById('painel-piores-topicos');
+      if (!topicosComQuestoes.length) {
+        elPiores.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Resolva questões nos tópicos ou finalize uma rodada para ver os pontos de atenção aqui.</p>`;
+      } else {
+        elPiores.innerHTML = topicosComQuestoes.slice(0, 4).map(item => `
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-800 truncate" title="${escapeHtml(item.topico)}">${escapeHtml(item.topico)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.disciplina)} • ${item.acertos}/${item.questoes} acertos</div>
             </div>
-            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div class="h-full ${pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-indigo-500'}" style="width: ${pct}%"></div>
-            </div>
+            <span class="shrink-0 px-2.5 py-1 rounded-full font-bold ${item.pct >= 80 ? 'bg-emerald-100 text-emerald-700' : item.pct >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">
+              ${item.pct}%
+            </span>
           </div>
-        `;
-      }).join('');
+        `).join('');
+      }
 
+      // Desempenho por Matéria
+      const listaMat = document.getElementById('painel-materias-lista');
+      if (!estado.disciplines.length) {
+        listaMat.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Nenhuma matéria cadastrada neste edital.</p>`;
+      } else {
+        listaMat.innerHTML = estado.disciplines.map(d => {
+          const { totalQ, totalA } = calcularEstatisticasDisciplina(d);
+          const pct = totalQ > 0 ? Math.round((totalA / totalQ) * 100) : 0;
+
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-semibold">
+                <span class="text-slate-700">${escapeHtml(d.name)}</span>
+                <span class="text-slate-500">${totalQ > 0 ? `${pct}% (${totalA}/${totalQ})` : 'Sem questões ainda'}</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-indigo-500'}" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Pendências Prioritárias (inclui notas do edital ainda não movidas para Resumos)
       const pend = document.getElementById('painel-pendencias');
       const emAndamento = estado.rodadasGuiadas.filter(r => r.status === 'em_andamento');
       const semBizu = estado.errors.filter(e => e.status !== 'Superado' && (!e.notes || !e.notes.trim()));
+      const notasEditalPendentes = typeof obterNotasEmTopicosEdital === 'function' ? obterNotasEmTopicosEdital().length : 0;
 
       let htmlPend = '';
       if (emAndamento.length) {
@@ -4106,10 +4258,19 @@ E) R$ 11.576,25`;
           </div>
         `;
       }
+      if (notasEditalPendentes > 0) {
+        htmlPend += `
+          <div onclick="navegar('resumos')" class="p-3 rounded-xl bg-purple-50 border border-purple-200 cursor-pointer hover:bg-purple-100 transition">
+            <div class="text-xs font-bold text-purple-900">${notasEditalPendentes} nota(s) no edital para organizar</div>
+            <div class="text-xs text-purple-700 mt-0.5">Mover para a aba Resumos →</div>
+          </div>
+        `;
+      }
       if (!htmlPend) {
         htmlPend = `<p class="text-xs text-slate-500">Tudo em dia! Cole uma nova rodada em lote para continuar treinando.</p>`;
       }
       pend.innerHTML = htmlPend;
+      lucide.createIcons();
     }
 
     // =========================================================================
