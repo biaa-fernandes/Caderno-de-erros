@@ -627,7 +627,18 @@
        JAVASCRIPT COMPLETO DA APLICAÇÃO
   ======================================================================== -->
   <script>
-    const STORAGE_KEY = 'cadernoErrosApp_edital_v1';
+    const STORAGE_KEY_LEGADO = 'cadernoErrosApp_edital_v1';
+    const MASTER_STORAGE_KEY = 'cadernoErrosApp_multi_v2';
+
+    function criarEstadoLimpo() {
+      const base = JSON.parse(JSON.stringify(ESTADO_PADRAO));
+      base.disciplines = [];
+      base.errors = [];
+      base.sessions = [];
+      base.rounds = [];
+      base.rodadasGuiadas = [];
+      return base;
+    }
 
     // Edital completo do usuário preservado como padrão
     const ESTADO_PADRAO = {
@@ -837,7 +848,8 @@
       rodadasGuiadas: []
     };
 
-    let estado = carregarEstado();
+    let appStore = carregarAppStore();
+    let estado = appStore.dadosPorConcurso[appStore.concursoAtivoId];
     let previewQuestoes = [];
     let rodadaAtivaId = null;
     let filtroResolucaoAtual = 'todas';
@@ -851,23 +863,15 @@
     let chartEvolucaoMaterias = null;
 
     // =========================================================================
-    // SELETOR DE CONCURSOS (ESTRUTURA VISUAL — PASSO 1)
+    // SELETOR DE CONCURSOS (ISOLAMENTO DE DADOS — PASSO 2)
     // =========================================================================
-    let concursoAtivoId = 'novo-concurso';
-
-    // Lista inicial (no Passo 2 ela será conectada aos dados isolados de cada edital)
-    let concursosDisponiveis = [
-      { id: 'novo-concurso', nome: 'Novo Edital (Ativo)', arquivado: false },
-      { id: 'transpetro', nome: 'Transpetro (06/12/2026)', arquivado: true }
-    ];
-
     function renderSeletorConcursos() {
       const container = document.getElementById('seletor-concursos');
       const badgeStatus = document.getElementById('badge-status-edital');
       if (!container) return;
 
-      container.innerHTML = concursosDisponiveis.map(c => {
-        const ativo = c.id === concursoAtivoId;
+      container.innerHTML = appStore.concursos.map(c => {
+        const ativo = c.id === appStore.concursoAtivoId;
         const estiloAtivo = ativo
           ? 'bg-indigo-600 text-white font-semibold shadow-2xs'
           : 'text-slate-300 hover:text-white hover:bg-slate-800';
@@ -881,22 +885,47 @@
         `;
       }).join('');
 
-      const atual = concursosDisponiveis.find(c => c.id === concursoAtivoId);
+      const atual = appStore.concursos.find(c => c.id === appStore.concursoAtivoId);
       if (badgeStatus && atual) {
-        badgeStatus.innerHTML = atual.arquivado
+        const selo = atual.arquivado
           ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-medium">Modo Arquivo (Prova Realizada)</span>`
           : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium">Foco Atual</span>`;
+
+        badgeStatus.innerHTML = `
+          <div class="flex items-center gap-2">
+            ${selo}
+            <button onclick="renomearConcursoAtivo()" class="text-slate-400 hover:text-white transition flex items-center gap-1 text-[11px]" title="Renomear este edital">
+              <i data-lucide="pencil" class="w-3 h-3"></i> Renomear
+            </button>
+          </div>
+        `;
       }
 
       lucide.createIcons();
     }
 
     function trocarConcurso(id) {
-      if (concursoAtivoId === id) return;
-      concursoAtivoId = id;
-      renderSeletorConcursos();
+      if (appStore.concursoAtivoId === id) return;
+      if (!appStore.dadosPorConcurso[id]) {
+        appStore.dadosPorConcurso[id] = criarEstadoLimpo();
+      }
 
-      const atual = concursosDisponiveis.find(c => c.id === id);
+      pararCronometro();
+      rodadaAtivaId = null;
+      salvarEstado();
+
+      appStore.concursoAtivoId = id;
+      estado = appStore.dadosPorConcurso[id];
+      salvarEstado();
+
+      renderSeletorConcursos();
+      atualizarBadgesGlobais();
+
+      const abaAtivaBtn = document.querySelector('.nav-btn.tab-active');
+      const abaAtual = abaAtivaBtn ? abaAtivaBtn.dataset.tab : 'painel';
+      navegar(abaAtual);
+
+      const atual = appStore.concursos.find(c => c.id === id);
       if (atual) {
         mostrarToast(`Edital alternado para: ${atual.nome}`);
       }
@@ -907,18 +936,32 @@
       if (!nome || !nome.trim()) return;
 
       const novoId = gerarId('conc');
-      concursosDisponiveis.unshift({
+      appStore.concursos.unshift({
         id: novoId,
         nome: nome.trim(),
         arquivado: false
       });
+      appStore.dadosPorConcurso[novoId] = criarEstadoLimpo();
 
       trocarConcurso(novoId);
     }
 
+    function renomearConcursoAtivo() {
+      const atual = appStore.concursos.find(c => c.id === appStore.concursoAtivoId);
+      if (!atual) return;
+
+      const novoNome = prompt('Novo nome para este edital:', atual.nome);
+      if (!novoNome || !novoNome.trim()) return;
+
+      atual.nome = novoNome.trim();
+      salvarEstado();
+      renderSeletorConcursos();
+      mostrarToast('Nome do edital atualizado!');
+    }
+
     // Normalizador universal: aceita tanto o JSON da versão anterior (disciplines, errors, sessions, errorReasons)
     // quanto o formato novo (rodadasGuiadas) sem perder nenhum dado.
-    function normalizarEstado(raw) {
+    function normalizarEstado(raw, usarEditalPadraoSeVazio = true) {
       const base = JSON.parse(JSON.stringify(ESTADO_PADRAO));
       if (!raw || typeof raw !== 'object') return base;
 
@@ -929,7 +972,7 @@
       }
 
       // 1. Disciplinas & Tópicos
-      if (Array.isArray(raw.disciplines) && raw.disciplines.length) {
+      if (Array.isArray(raw.disciplines) && (raw.disciplines.length > 0 || !usarEditalPadraoSeVazio)) {
         base.disciplines = raw.disciplines.map(d => ({
           id: d.id || gerarId('disc'),
           name: d.name || d.nome || 'Sem nome',
@@ -1005,21 +1048,54 @@
       return base;
     }
 
-    function carregarEstado() {
+    function carregarAppStore() {
       try {
-        const salvo = localStorage.getItem(STORAGE_KEY);
-        if (salvo) {
-          return normalizarEstado(JSON.parse(salvo));
+        const salvoMulti = localStorage.getItem(MASTER_STORAGE_KEY);
+        if (salvoMulti) {
+          const parsed = JSON.parse(salvoMulti);
+          if (parsed && parsed.dadosPorConcurso) {
+            Object.keys(parsed.dadosPorConcurso).forEach(id => {
+              const ehTranspetro = id === 'transpetro';
+              parsed.dadosPorConcurso[id] = normalizarEstado(parsed.dadosPorConcurso[id], ehTranspetro);
+            });
+            return parsed;
+          }
         }
       } catch (e) {
-        console.warn('Erro ao ler localStorage:', e);
+        console.warn('Erro ao ler armazenamento multi-concurso:', e);
       }
-      return JSON.parse(JSON.stringify(ESTADO_PADRAO));
+
+      // Migração automática dos dados da Transpetro da versão anterior
+      let dadosTranspetro;
+      try {
+        const legado = localStorage.getItem(STORAGE_KEY_LEGADO);
+        dadosTranspetro = legado
+          ? normalizarEstado(JSON.parse(legado), true)
+          : normalizarEstado(ESTADO_PADRAO, true);
+      } catch (e) {
+        dadosTranspetro = normalizarEstado(ESTADO_PADRAO, true);
+      }
+
+      const storeInicial = {
+        concursoAtivoId: 'novo-concurso',
+        concursos: [
+          { id: 'novo-concurso', nome: 'Novo Edital (Ativo)', arquivado: false },
+          { id: 'transpetro', nome: 'Transpetro (06/12/2026)', arquivado: true }
+        ],
+        dadosPorConcurso: {
+          'novo-concurso': criarEstadoLimpo(),
+          'transpetro': dadosTranspetro
+        }
+      };
+
+      localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(storeInicial));
+      return storeInicial;
     }
 
     function salvarEstado() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+        appStore.dadosPorConcurso[appStore.concursoAtivoId] = estado;
+        localStorage.setItem(MASTER_STORAGE_KEY, JSON.stringify(appStore));
         atualizarBadgesGlobais();
       } catch (e) {
         mostrarToast('Atenção: limite de armazenamento do navegador atingido. Exporte um backup JSON.', 'erro');
@@ -3235,14 +3311,15 @@ E) R$ 11.576,25`;
     // BACKUP JSON (EXPORTAÇÃO E IMPORTAÇÃO 100% COMPATÍVEL)
     // =========================================================================
     function exportarBackupJSON() {
-      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' });
+      appStore.dadosPorConcurso[appStore.concursoAtivoId] = estado;
+      const blob = new Blob([JSON.stringify(appStore, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `caderno-erros-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `caderno-erros-completo-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      mostrarToast('Backup JSON exportado!');
+      mostrarToast('Backup completo (todos os editais) exportado!');
     }
 
     function importarBackupJSON(event) {
@@ -3252,10 +3329,27 @@ E) R$ 11.576,25`;
       reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          estado = normalizarEstado(parsed);
-          salvarEstado();
-          navegar('painel');
-          mostrarToast(`Backup restaurado! ${estado.disciplines.length} matérias, ${estado.errors.length} erros e ${estado.sessions.length} sessões carregadas.`);
+
+          // Caso 1: Backup multi-concurso
+          if (parsed && parsed.dadosPorConcurso && Array.isArray(parsed.concursos)) {
+            Object.keys(parsed.dadosPorConcurso).forEach(id => {
+              parsed.dadosPorConcurso[id] = normalizarEstado(parsed.dadosPorConcurso[id], id === 'transpetro');
+            });
+            appStore = parsed;
+            estado = appStore.dadosPorConcurso[appStore.concursoAtivoId];
+            salvarEstado();
+            renderSeletorConcursos();
+            navegar('painel');
+            mostrarToast('Backup completo restaurado com todos os editais!');
+          } else {
+            // Caso 2: Backup antigo (edital único) -> carrega no edital selecionado no momento
+            const restaurado = normalizarEstado(parsed, appStore.concursoAtivoId === 'transpetro');
+            appStore.dadosPorConcurso[appStore.concursoAtivoId] = restaurado;
+            estado = restaurado;
+            salvarEstado();
+            navegar('painel');
+            mostrarToast(`Backup restaurado dentro do edital atual (${estado.disciplines.length} matérias).`);
+          }
         } catch (err) {
           mostrarToast('Arquivo JSON inválido.', 'erro');
         }
