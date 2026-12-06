@@ -84,6 +84,10 @@
       </div>
 
       <!-- NAVEGAÇÃO -->
+       <div class="flex flex-wrap items-center gap-2">
+        <button onclick="abrirCronometroEstudo()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition">
+          <i data-lucide="timer" class="w-4 h-4"></i> Cronômetro
+        </button>
       <nav class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl" id="main-nav">
         <button onclick="navegar('painel')" data-tab="painel" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Painel
@@ -406,27 +410,217 @@
       <div id="grid-materias" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
     </section>
 
-    <!-- =====================================================================
-         ABA 5: MINHA EVOLUÇÃO
+   <!-- =====================================================================
+         ABA 5: MINHA EVOLUÇÃO (DASHBOARD COMPLETO)
     ====================================================================== -->
     <section id="view-evolucao" class="view-section hidden space-y-6">
-      <div>
-        <h2 class="text-xl font-bold text-slate-900">Minha Evolução nas Rodadas</h2>
-        <p class="text-sm text-slate-500">Acompanhe o percentual de acertos por bateria concluída e por disciplina.</p>
+      <!-- TOPO E FILTRO DE PERÍODO -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Minha Evolução</h2>
+          <p class="text-sm text-slate-500">Acompanhe desempenho, horas líquidas, constância, ritmo semanal e domínio por tópico.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80" id="evo-filtros-periodo">
+            <button onclick="mudarPeriodoEvolucao('7d')" data-periodo="7d" class="evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Última semana</button>
+            <button onclick="mudarPeriodoEvolucao('15d')" data-periodo="15d" class="evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Últimos 15 dias</button>
+            <button onclick="mudarPeriodoEvolucao('30d')" data-periodo="30d" class="evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-2xs transition">Últimos 30 dias</button>
+            <button onclick="mudarPeriodoEvolucao('all')" data-periodo="all" class="evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Todo o período</button>
+          </div>
+
+          <button onclick="abrirModalSalvarEstudo(0)" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Registrar Estudo
+          </button>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3 text-sm">Evolução da Taxa de Acerto (%) por Sessão / Rodada</h3>
-          <div class="h-72">
-            <canvas id="chart-evolucao-rodadas"></canvas>
+      <!-- LINHA 1: 4 CARDS PRINCIPAIS (DESEMPENHO + TEMPO/CONSTÂNCIA/EDITAL) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- CARD 1: DESEMPENHO GERAL (ROSQUINHA) -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Desempenho</span>
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="target" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="relative w-44 h-44 mx-auto my-3">
+            <canvas id="chart-evo-desempenho-geral"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span id="evo-desempenho-pct" class="text-3xl font-extrabold text-slate-900">0%</span>
+              <span class="text-xs text-slate-500">de acerto</span>
+            </div>
+          </div>
+
+          <p id="evo-desempenho-total" class="text-center text-xs font-medium text-slate-500">0 questões resolvidas</p>
+        </div>
+
+        <!-- CARDS 2, 3 E 4 -->
+        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <!-- CARD 2: TEMPO DE ESTUDO -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tempo de Estudo</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-end justify-between gap-2">
+              <div class="space-y-1 text-xs text-slate-500">
+                <p><strong id="evo-tempo-media" class="text-slate-800 font-bold">0min</strong> por dia estudado (média)</p>
+                <p><strong id="evo-tempo-dias-estudados" class="text-slate-800 font-bold">0 dias</strong> estudados</p>
+                <p><strong id="evo-tempo-dias-totais" class="text-slate-800 font-bold">0 dias</strong> totais</p>
+              </div>
+              <div id="evo-tempo-total" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">0h00min</div>
+            </div>
+          </div>
+
+          <!-- CARD 3: CONSTÂNCIA NOS ESTUDOS -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Constância nos Estudos</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-end justify-between gap-2">
+              <div class="space-y-1 text-xs text-slate-500">
+                <p><strong id="evo-const-estudados" class="text-slate-800 font-bold">0</strong> dias estudados</p>
+                <p><strong id="evo-const-falhados" class="text-slate-800 font-bold">0</strong> dias falhados</p>
+              </div>
+              <div id="evo-const-pct" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">0%</div>
+            </div>
+          </div>
+
+          <!-- CARD 4: PROGRESSO NO EDITAL -->
+          <div class="sm:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Progresso no Edital</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-end justify-between gap-2">
+              <div class="space-y-1 text-xs text-slate-500">
+                <p>
+                  <strong id="evo-edital-concluidos" class="text-slate-800 font-bold">0</strong> concluídos
+                  <span id="evo-edital-periodo" class="text-emerald-600 font-bold ml-1">· +0 no período</span>
+                </p>
+                <p><strong id="evo-edital-pendentes" class="text-slate-800 font-bold">0</strong> tópicos pendentes</p>
+              </div>
+              <div id="evo-edital-pct" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">0%</div>
+            </div>
           </div>
         </div>
+      </div>
+
+      <!-- LINHA 2: HORAS AO LONGO DO TEMPO + QUESTÕES AO LONGO DO TEMPO -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3 text-sm">Taxa de Acerto (%) por Matéria</h3>
-          <div class="h-72">
-            <canvas id="chart-evolucao-materias"></canvas>
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Horas Estudadas ao Longo do Tempo</span>
+            <span id="evo-tag-agrupamento-1" class="text-xs font-medium text-slate-400">Por dia</span>
           </div>
+          <div class="h-64">
+            <canvas id="chart-evo-horas-tempo"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Questões Resolvidas ao Longo do Tempo</span>
+            <span id="evo-tag-agrupamento-2" class="text-xs font-medium text-slate-400">Por dia</span>
+          </div>
+          <div class="h-64">
+            <canvas id="chart-evo-questoes-tempo"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINHA 3: DESEMPENHO AO LONGO DO TEMPO -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Desempenho ao Longo do Tempo</span>
+          <span id="evo-tag-agrupamento-3" class="text-xs font-medium text-slate-400">Por dia</span>
+        </div>
+        <div class="h-64">
+          <canvas id="chart-evo-desempenho-tempo"></canvas>
+        </div>
+      </div>
+
+      <!-- LINHA 4: HORAS POR DISCIPLINA -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Horas por Disciplina</span>
+          <span class="text-xs text-slate-400">No período selecionado</span>
+        </div>
+        <div id="evo-horas-disciplina-lista" class="space-y-3.5"></div>
+      </div>
+
+      <!-- LINHA 5: RITMO SEMANAL + TEMPO POR CATEGORIA -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- RITMO SEMANAL -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ritmo Semanal</span>
+            <span class="text-xs font-medium text-slate-400">No período</span>
+          </div>
+          <div class="h-56">
+            <canvas id="chart-evo-ritmo-semanal"></canvas>
+          </div>
+          <p id="evo-ritmo-melhor-dia" class="text-center text-xs text-slate-500 mt-3 pt-2 border-t border-slate-100">
+            Registre sessões para descobrir seu dia mais produtivo.
+          </p>
+        </div>
+
+        <!-- TEMPO POR CATEGORIA -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tempo por Categoria</span>
+            <span class="text-xs font-medium text-slate-400">No período</span>
+          </div>
+
+          <div class="relative w-44 h-44 mx-auto my-2">
+            <canvas id="chart-evo-categorias"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span id="evo-cat-total-centro" class="text-lg font-extrabold text-slate-900">0h00min</span>
+              <span class="text-[11px] text-slate-400">no período</span>
+            </div>
+          </div>
+
+          <div id="evo-categorias-legenda" class="space-y-2 mt-3 pt-2 border-t border-slate-100 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- LINHA 6: DESEMPENHO POR TÓPICO -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Desempenho por Tópico</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Do pior aproveitamento para o melhor</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-y border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-4">Disciplina</th>
+                <th class="py-3 px-4">Tópico</th>
+                <th class="py-3 px-4 text-center">Tempo</th>
+                <th class="py-3 px-4 text-center">Questões</th>
+                <th class="py-3 px-4 text-center">Desempenho</th>
+                <th class="py-3 px-4 text-right">Último Estudo</th>
+              </tr>
+            </thead>
+            <tbody id="evo-tabela-topicos-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <div id="evo-topicos-footer" class="hidden pt-2 text-right">
+          <button onclick="toggleVerTodosTopicosEvolucao()" id="btn-evo-ver-todos-topicos" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
+            Ver todos os tópicos <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
       </div>
     </section>
@@ -672,6 +866,195 @@
   </div>
 
   <!-- =======================================================================
+       MODAL: CRONÔMETRO / TIMER / POMODORO (ESTILO ESTUDEI)
+  ======================================================================== -->
+  <div id="modal-cronometro-estudo" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md text-white flex flex-col items-center justify-between p-6 select-none">
+    <!-- TOPO: SELETOR DE MODO + FECHAR -->
+    <div class="w-full max-w-xl flex items-center justify-between">
+      <div class="w-9"></div>
+      <div class="inline-flex bg-slate-800/90 p-1 rounded-xl border border-slate-700/80">
+        <button onclick="mudarModoCronoEstudo('cronometro')" data-modo="cronometro" class="crono-modo-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-700 text-white transition">Cronômetro</button>
+        <button onclick="mudarModoCronoEstudo('timer')" data-modo="timer" class="crono-modo-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition">Timer</button>
+        <button onclick="mudarModoCronoEstudo('pomodoro')" data-modo="pomodoro" class="crono-modo-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition">Pomodoro</button>
+      </div>
+      <button onclick="fecharCronometroEstudo()" class="w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition" title="Minimizar">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- CENTRO: CONFIGURAÇÃO RÁPIDA (TIMER/POMODORO) + CÍRCULO DE TEMPO -->
+    <div class="flex flex-col items-center space-y-5 my-auto">
+      <div class="text-center space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-emerald-400 font-extrabold text-lg tracking-tight">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i> Foco nos Estudos
+        </div>
+        <p class="text-xs text-slate-400">Bom estudo!</p>
+      </div>
+
+      <!-- Ajustes para Timer ou Pomodoro -->
+      <div id="crono-config-timer" class="hidden flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-xl text-xs">
+        <span class="text-slate-400">Duração (min):</span>
+        <input type="number" id="crono-timer-minutos" value="50" min="1" max="300" onchange="atualizarConfigTimer()" class="w-16 px-2 py-1 bg-slate-800 border border-slate-700 rounded-lg text-center font-bold text-white outline-none" />
+      </div>
+
+      <div id="crono-config-pomodoro" class="hidden flex flex-wrap items-center justify-center gap-3 bg-slate-900/90 border border-slate-800 px-4 py-2 rounded-xl text-xs">
+        <label class="flex items-center gap-1.5 text-slate-400">
+          Foco:
+          <input type="number" id="crono-pomo-foco" value="25" min="5" max="120" onchange="atualizarConfigPomodoro()" class="w-14 px-2 py-1 bg-slate-800 border border-slate-700 rounded-lg text-center font-bold text-white outline-none" /> min
+        </label>
+        <label class="flex items-center gap-1.5 text-slate-400">
+          Pausa:
+          <input type="number" id="crono-pomo-pausa" value="5" min="1" max="60" onchange="atualizarConfigPomodoro()" class="w-14 px-2 py-1 bg-slate-800 border border-slate-700 rounded-lg text-center font-bold text-white outline-none" /> min
+        </label>
+        <span id="crono-pomo-ciclo" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Ciclo 1</span>
+      </div>
+
+      <!-- RELÓGIO CIRCULAR -->
+      <div class="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
+        <svg class="w-full h-full -rotate-90" viewBox="0 0 280 280">
+          <circle cx="140" cy="140" r="126" fill="none" stroke="rgba(148, 163, 184, 0.16)" stroke-width="4" />
+          <circle id="crono-anel-progresso" cx="140" cy="140" r="126" fill="none" stroke="#10b981" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="791.68" stroke-dashoffset="791.68" class="transition-all duration-300" />
+        </svg>
+
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div class="flex items-center gap-1.5 mb-2">
+            <span id="crono-status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="crono-status-texto" class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Pronto para começar</span>
+          </div>
+
+          <div class="font-mono font-extrabold tracking-tight text-white flex items-baseline">
+            <span id="crono-display-principal" class="text-5xl sm:text-6xl">00:00</span>
+            <span id="crono-display-segundos" class="text-2xl sm:text-3xl text-slate-400 ml-0.5">:00</span>
+          </div>
+
+          <p id="crono-acumulado-pomo" class="hidden text-[11px] text-slate-400 mt-2">Tempo líquido acumulado: 0min</p>
+        </div>
+      </div>
+
+      <!-- BOTÕES: ZERAR | INICIAR/PAUSAR | SALVAR -->
+      <div class="flex items-center gap-7 pt-2">
+        <button onclick="zerarCronoEstudo()" class="flex flex-col items-center gap-2 group">
+          <div class="w-12 h-12 rounded-full bg-slate-800/90 group-hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 transition">
+            <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-white">Zerar</span>
+        </button>
+
+        <button onclick="toggleCronoEstudo()" class="flex flex-col items-center gap-2 group">
+          <div id="crono-btn-principal-circulo" class="w-20 h-20 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 flex items-center justify-center transition transform active:scale-95">
+            <i id="crono-btn-principal-icone" data-lucide="play" class="w-8 h-8 fill-current ml-0.5"></i>
+          </div>
+          <span id="crono-btn-principal-label" class="text-xs font-extrabold uppercase tracking-wider text-white">Iniciar</span>
+        </button>
+
+        <button onclick="salvarDoCronoEstudo()" class="flex flex-col items-center gap-2 group">
+          <div class="w-12 h-12 rounded-full bg-slate-800/90 group-hover:bg-emerald-600/30 border border-slate-700 group-hover:border-emerald-500/50 flex items-center justify-center text-slate-300 group-hover:text-emerald-300 transition">
+            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-emerald-300">Salvar</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="text-[11px] text-slate-500 text-center">
+      O cronômetro continua contando com precisão mesmo se você trocar de aba para ler PDFs ou assistir videoaulas.
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL: SALVAR SESSÃO DE ESTUDO (CATEGORIA, DISCIPLINA, TÓPICO)
+  ======================================================================== -->
+  <div id="modal-salvar-estudo" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Salvar Sessão de Estudo</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Classifique o que você estudou para atualizar seus gráficos de evolução.</p>
+        </div>
+        <button onclick="fecharModal('modal-salvar-estudo')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- CATEGORIA -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Categoria do Estudo *</label>
+        <div class="grid grid-cols-3 gap-2" id="estudo-cat-opcoes">
+          <button type="button" onclick="selecionarCategoriaEstudo('Teoria')" data-cat="Teoria"
+                  class="estudo-cat-btn py-2.5 px-3 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Teoria
+          </button>
+          <button type="button" onclick="selecionarCategoriaEstudo('Revisão')" data-cat="Revisão"
+                  class="estudo-cat-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Revisão
+          </button>
+          <button type="button" onclick="selecionarCategoriaEstudo('Questões')" data-cat="Questões"
+                  class="estudo-cat-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Questões
+          </button>
+        </div>
+      </div>
+
+      <!-- DISCIPLINA E TÓPICO -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Disciplina *</label>
+          <select id="estudo-disciplina" onchange="atualizarTopicosSalvarEstudo()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tópico do Edital</label>
+          <select id="estudo-topico" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+        </div>
+      </div>
+
+      <!-- TEMPO E DATA -->
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Horas</label>
+          <input type="number" id="estudo-horas" min="0" max="24" value="0" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Minutos</label>
+          <input type="number" id="estudo-minutos" min="0" max="59" value="25" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Data</label>
+          <input type="date" id="estudo-data" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <!-- QUESTÕES OPCIONAIS -->
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Questões resolvidas nesta sessão (opcional)</span>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-0.5">Total de questões</label>
+            <input type="number" id="estudo-qtd-questoes" min="0" value="0" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-0.5">Acertos</label>
+            <input type="number" id="estudo-qtd-acertos" min="0" value="0" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- MARCAR TÓPICO COMO CONCLUÍDO -->
+      <label class="flex items-center gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 cursor-pointer">
+        <input type="checkbox" id="estudo-concluir-topico" class="rounded text-emerald-600 focus:ring-emerald-500" />
+        <span class="text-xs font-semibold text-emerald-950">Marcar este tópico como concluído no edital</span>
+      </label>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="fecharModal('modal-salvar-estudo')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+        <button onclick="confirmarSalvarEstudo()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center gap-1.5">
+          <i data-lucide="check" class="w-4 h-4"></i> Salvar Registro
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
        JAVASCRIPT COMPLETO DA APLICAÇÃO
   ======================================================================== -->
   <script>
@@ -907,9 +1290,10 @@
     let cronometroSegundos = 0;
     let cronometroInterval = null;
     let cronometroPausado = false;
-    let chartEvolucaoRodadas = null;
-    let chartEvolucaoMaterias = null;
-
+    let periodoEvolucaoAtual = '30d';
+    let mostrarTodosTopicosEvolucao = false;
+    let chartsEvolucao = {};
+    
     // =========================================================================
     // SELETOR DE CONCURSOS (ISOLAMENTO DE DADOS — PASSO 2)
     // =========================================================================
@@ -1038,6 +1422,7 @@
                     questoes: Number(t.questoes) || 0,
                     acertos: Number(t.acertos) || 0,
                     lastStudy: t.lastStudy || '',
+                    completedDate: t.completedDate || (t.aula ? (t.lastStudy || '') : ''),
                     tagColor: t.tagColor || 'none',
                     notesHtml: t.notesHtml || ''
                   })
@@ -1080,6 +1465,9 @@
           date: s.date || new Date().toISOString().slice(0, 10),
           disciplineId: s.disciplineId || s.materiaId || '',
           topicId: s.topicId || null,
+          durationMinutes: Number(s.durationMinutes) || 0,
+          category: s.category || 'Questões',
+          topicMinutes: s.topicMinutes || null,
           durationMinutes: Number(s.durationMinutes) || 0,
           questionsCount: Number(s.questionsCount) || 0,
           correctCount: Number(s.correctCount) || 0,
@@ -2601,24 +2989,33 @@ E) R$ 11.576,25`;
      rodada.questoes.forEach(q => {
        const dId = q.disciplineId || 'geral';
        if (!gruposPorDisc[dId]) {
-         gruposPorDisc[dId] = { total: 0, acertos: 0, duvidas: 0, erros: 0 };
+         gruposPorDisc[dId] = { total: 0, acertos: 0, duvidas: 0, erros: 0, topicCounts: {} };
        }
        gruposPorDisc[dId].total++;
        if (q.status === 'acertei') gruposPorDisc[dId].acertos++;
        else if (q.status === 'duvida') gruposPorDisc[dId].duvidas++;
        else if (q.status === 'errei') gruposPorDisc[dId].erros++;
+       if (q.topicId) {
+         gruposPorDisc[dId].topicCounts[q.topicId] = (gruposPorDisc[dId].topicCounts[q.topicId] || 0) + 1;
+       }
      });
 
      const entradas = Object.entries(gruposPorDisc);
      const minPorGrupo = Math.max(1, Math.round(duracaoMin / Math.max(1, entradas.length)));
      entradas.reverse().forEach(([dId, stats]) => {
+       const topicMinutes = {};
+       Object.entries(stats.topicCounts).forEach(([tId, qtd]) => {
+         topicMinutes[tId] = Math.max(1, Math.round((qtd / Math.max(1, stats.total)) * minPorGrupo));
+       });
        estado.sessions.unshift({
          id: gerarId('sess'),
          roundId: rodada.id,
          roundName: rodada.titulo,
          date: hojeIso,
+         category: 'Questões',
          disciplineId: dId,
          topicId: null,
+         topicMinutes,
          durationMinutes: minPorGrupo,
          questionsCount: stats.total,
          correctCount: stats.acertos,
@@ -2627,13 +3024,24 @@ E) R$ 11.576,25`;
        });
      });
    } else {
+     const topicCounts = {};
+     rodada.questoes.forEach(q => {
+       if (q.topicId) topicCounts[q.topicId] = (topicCounts[q.topicId] || 0) + 1;
+     });
+     const topicMinutes = {};
+     Object.entries(topicCounts).forEach(([tId, qtd]) => {
+       topicMinutes[tId] = Math.max(1, Math.round((qtd / Math.max(1, total)) * duracaoMin));
+     });
+
      estado.sessions.unshift({
        id: gerarId('sess'),
        roundId: rodada.id,
        roundName: rodada.titulo,
        date: hojeIso,
+       category: 'Questões',
        disciplineId: rodada.disciplineId,
        topicId: null,
+       topicMinutes,
        durationMinutes: duracaoMin,
        questionsCount: total,
        correctCount: acertos,
@@ -3061,9 +3469,7 @@ E) R$ 11.576,25`;
       mostrarToast('Erro registrado no Caderno!');
     }
 
-    // =========================================================================
-    // MATÉRIAS E TÓPICOS DO EDITAL
-    // =========================================================================
+    
     // =========================================================================
     // MATÉRIAS E TÓPICOS DO EDITAL
     // =========================================================================
@@ -3103,7 +3509,13 @@ E) R$ 11.576,25`;
             ${d.topics.map((t, tIdx) => `
               <div class="p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
                 <div class="flex items-start justify-between gap-2">
-                  <span class="font-medium text-slate-800">${escapeHtml(t.name)}</span>
+                  <label class="flex items-start gap-2 cursor-pointer select-none flex-1">
+                    <input type="checkbox" ${t.aula ? 'checked' : ''}
+                           onchange="toggleTopicoConcluido('${d.id}', ${tIdx}, this.checked)"
+                           class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                           title="Marcar tópico como concluído no edital" />
+                    <span class="font-medium ${t.aula ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(t.name)}</span>
+                  </label>
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${t.questoes > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[10px]">${t.acertos}/${t.questoes}</span>` : ''}
                     <button onclick="removerTopico('${d.id}', ${tIdx})" class="text-slate-400 hover:text-rose-600 font-bold" title="Remover tópico">&times;</button>
@@ -3187,6 +3599,16 @@ E) R$ 11.576,25`;
         salvarEstado();
         renderMaterias();
       }
+    }
+
+    function toggleTopicoConcluido(discId, tIdx, concluido) {
+      const disc = getDisciplina(discId);
+      if (!disc || !disc.topics[tIdx]) return;
+      const top = disc.topics[tIdx];
+      top.aula = concluido;
+      top.completedDate = concluido ? new Date().toISOString().slice(0, 10) : '';
+      salvarEstado();
+      renderMaterias();
     }
 
     function abrirModalImportarMaterias() {
@@ -3447,62 +3869,922 @@ E) R$ 11.576,25`;
       pend.innerHTML = htmlPend;
     }
 
+    // =========================================================================
+    // CRONÔMETRO / TIMER / POMODORO + REGISTRO DE ESTUDO
+    // =========================================================================
+    const cronoEstudo = {
+      modo: 'cronometro', // 'cronometro' | 'timer' | 'pomodoro'
+      rodando: false,
+      emPausaPomodoro: false,
+      cicloPomodoro: 1,
+      segundosDecorridos: 0,
+      segundosAlvo: 50 * 60,
+      segundosLiquidosPomo: 0,
+      ultimoTickMs: null,
+      intervalId: null
+    };
+    let categoriaEstudoSelecionada = 'Teoria';
+
+    function tocarAlertaSonoro() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      } catch (e) {}
+    }
+
+    function abrirCronometroEstudo() {
+      document.getElementById('modal-cronometro-estudo').classList.remove('hidden');
+      atualizarInterfaceCronoEstudo();
+      lucide.createIcons();
+    }
+
+    function fecharCronometroEstudo() {
+      if (cronoEstudo.rodando) {
+        pausarCronoEstudo();
+      }
+      document.getElementById('modal-cronometro-estudo').classList.add('hidden');
+    }
+
+    function mudarModoCronoEstudo(modo) {
+      pausarCronoEstudo();
+      cronoEstudo.modo = modo;
+      cronoEstudo.segundosDecorridos = 0;
+      cronoEstudo.emPausaPomodoro = false;
+      cronoEstudo.cicloPomodoro = 1;
+      cronoEstudo.segundosLiquidosPomo = 0;
+
+      if (modo === 'timer') {
+        const mins = Math.max(1, parseInt(document.getElementById('crono-timer-minutos').value, 10) || 50);
+        cronoEstudo.segundosAlvo = mins * 60;
+      } else if (modo === 'pomodoro') {
+        const foco = Math.max(1, parseInt(document.getElementById('crono-pomo-foco').value, 10) || 25);
+        cronoEstudo.segundosAlvo = foco * 60;
+      }
+
+      document.querySelectorAll('.crono-modo-btn').forEach(btn => {
+        if (btn.dataset.modo === modo) {
+          btn.className = 'crono-modo-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-700 text-white transition';
+        } else {
+          btn.className = 'crono-modo-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      document.getElementById('crono-config-timer').classList.toggle('hidden', modo !== 'timer');
+      document.getElementById('crono-config-pomodoro').classList.toggle('hidden', modo !== 'pomodoro');
+      document.getElementById('crono-acumulado-pomo').classList.toggle('hidden', modo !== 'pomodoro');
+
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function atualizarConfigTimer() {
+      if (cronoEstudo.modo !== 'timer' || cronoEstudo.rodando) return;
+      const mins = Math.max(1, parseInt(document.getElementById('crono-timer-minutos').value, 10) || 50);
+      cronoEstudo.segundosAlvo = mins * 60;
+      cronoEstudo.segundosDecorridos = 0;
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function atualizarConfigPomodoro() {
+      if (cronoEstudo.modo !== 'pomodoro' || cronoEstudo.rodando) return;
+      const foco = Math.max(1, parseInt(document.getElementById('crono-pomo-foco').value, 10) || 25);
+      cronoEstudo.segundosAlvo = foco * 60;
+      cronoEstudo.segundosDecorridos = 0;
+      cronoEstudo.emPausaPomodoro = false;
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function toggleCronoEstudo() {
+      if (cronoEstudo.rodando) {
+        pausarCronoEstudo();
+      } else {
+        iniciarCronoEstudo();
+      }
+    }
+
+    function iniciarCronoEstudo() {
+      if (cronoEstudo.rodando) return;
+      cronoEstudo.rodando = true;
+      cronoEstudo.ultimoTickMs = Date.now();
+
+      cronoEstudo.intervalId = setInterval(() => {
+        const agora = Date.now();
+        const deltaSeg = Math.floor((agora - cronoEstudo.ultimoTickMs) / 1000);
+        if (deltaSeg < 1) return;
+        cronoEstudo.ultimoTickMs += deltaSeg * 1000;
+        cronoEstudo.segundosDecorridos += deltaSeg;
+
+        if (cronoEstudo.modo === 'pomodoro' && !cronoEstudo.emPausaPomodoro) {
+          cronoEstudo.segundosLiquidosPomo += deltaSeg;
+        }
+
+        if (cronoEstudo.modo === 'timer' && cronoEstudo.segundosDecorridos >= cronoEstudo.segundosAlvo) {
+          cronoEstudo.segundosDecorridos = cronoEstudo.segundosAlvo;
+          pausarCronoEstudo();
+          tocarAlertaSonoro();
+          mostrarToast('Tempo do Timer concluído!');
+        } else if (cronoEstudo.modo === 'pomodoro' && cronoEstudo.segundosDecorridos >= cronoEstudo.segundosAlvo) {
+          tocarAlertaSonoro();
+          cronoEstudo.segundosDecorridos = 0;
+          if (!cronoEstudo.emPausaPomodoro) {
+            cronoEstudo.emPausaPomodoro = true;
+            const pausaMin = Math.max(1, parseInt(document.getElementById('crono-pomo-pausa').value, 10) || 5);
+            cronoEstudo.segundosAlvo = pausaMin * 60;
+            mostrarToast('Ciclo de foco concluído! Iniciando pausa.');
+          } else {
+            cronoEstudo.emPausaPomodoro = false;
+            cronoEstudo.cicloPomodoro++;
+            const focoMin = Math.max(1, parseInt(document.getElementById('crono-pomo-foco').value, 10) || 25);
+            cronoEstudo.segundosAlvo = focoMin * 60;
+            mostrarToast(`Pausa encerrada! Iniciando Ciclo ${cronoEstudo.cicloPomodoro}.`);
+          }
+        }
+
+        atualizarInterfaceCronoEstudo();
+      }, 250);
+
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function pausarCronoEstudo() {
+      cronoEstudo.rodando = false;
+      if (cronoEstudo.intervalId) {
+        clearInterval(cronoEstudo.intervalId);
+        cronoEstudo.intervalId = null;
+      }
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function zerarCronoEstudo() {
+      pausarCronoEstudo();
+      cronoEstudo.segundosDecorridos = 0;
+      cronoEstudo.emPausaPomodoro = false;
+      cronoEstudo.cicloPomodoro = 1;
+      cronoEstudo.segundosLiquidosPomo = 0;
+      if (cronoEstudo.modo === 'timer') {
+        const mins = Math.max(1, parseInt(document.getElementById('crono-timer-minutos').value, 10) || 50);
+        cronoEstudo.segundosAlvo = mins * 60;
+      } else if (cronoEstudo.modo === 'pomodoro') {
+        const foco = Math.max(1, parseInt(document.getElementById('crono-pomo-foco').value, 10) || 25);
+        cronoEstudo.segundosAlvo = foco * 60;
+      }
+      atualizarInterfaceCronoEstudo();
+    }
+
+    function atualizarInterfaceCronoEstudo() {
+      let segExibir = cronoEstudo.segundosDecorridos;
+      let progresso = 0;
+
+      if (cronoEstudo.modo === 'timer' || cronoEstudo.modo === 'pomodoro') {
+        segExibir = Math.max(0, cronoEstudo.segundosAlvo - cronoEstudo.segundosDecorridos);
+        progresso = cronoEstudo.segundosAlvo > 0 ? Math.min(1, cronoEstudo.segundosDecorridos / cronoEstudo.segundosAlvo) : 0;
+      } else {
+        progresso = (cronoEstudo.segundosDecorridos % 3600) / 3600;
+      }
+
+      const hrs = Math.floor(segExibir / 3600);
+      const mins = Math.floor((segExibir % 3600) / 60);
+      const secs = segExibir % 60;
+
+      document.getElementById('crono-display-principal').textContent = hrs > 0
+        ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+        : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('crono-display-segundos').textContent = hrs > 0
+        ? `:${String(secs).padStart(2, '0')}`
+        : '';
+
+      const circunferencia = 791.68;
+      const anel = document.getElementById('crono-anel-progresso');
+      anel.style.strokeDashoffset = String(circunferencia * (1 - progresso));
+      anel.style.stroke = cronoEstudo.emPausaPomodoro ? '#f59e0b' : '#10b981';
+
+      const statusTexto = document.getElementById('crono-status-texto');
+      const statusDot = document.getElementById('crono-status-dot');
+      if (!cronoEstudo.rodando && cronoEstudo.segundosDecorridos === 0) {
+        statusTexto.textContent = 'Pronto para começar';
+        statusTexto.className = 'text-[11px] font-bold uppercase tracking-widest text-emerald-400';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else if (!cronoEstudo.rodando) {
+        statusTexto.textContent = 'Pausado';
+        statusTexto.className = 'text-[11px] font-bold uppercase tracking-widest text-amber-400';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      } else if (cronoEstudo.emPausaPomodoro) {
+        statusTexto.textContent = 'Pausa Pomodoro';
+        statusTexto.className = 'text-[11px] font-bold uppercase tracking-widest text-amber-400';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+      } else {
+        statusTexto.textContent = 'Estudando agora';
+        statusTexto.className = 'text-[11px] font-bold uppercase tracking-widest text-emerald-400';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+      }
+
+      document.getElementById('crono-btn-principal-label').textContent = cronoEstudo.rodando ? 'Pausar' : 'Iniciar';
+      const iconeBtn = document.getElementById('crono-btn-principal-icone');
+      iconeBtn.setAttribute('data-lucide', cronoEstudo.rodando ? 'pause' : 'play');
+
+      if (cronoEstudo.modo === 'pomodoro') {
+        document.getElementById('crono-pomo-ciclo').textContent = `Ciclo ${cronoEstudo.cicloPomodoro}`;
+        const minLiq = Math.round(cronoEstudo.segundosLiquidosPomo / 60);
+        document.getElementById('crono-acumulado-pomo').textContent = `Tempo líquido acumulado: ${minLiq}min`;
+      }
+
+      lucide.createIcons();
+    }
+
+    function salvarDoCronoEstudo() {
+      pausarCronoEstudo();
+      const segTotal = cronoEstudo.modo === 'pomodoro'
+        ? cronoEstudo.segundosLiquidosPomo
+        : cronoEstudo.segundosDecorridos;
+
+      document.getElementById('modal-cronometro-estudo').classList.add('hidden');
+      abrirModalSalvarEstudo(segTotal);
+    }
+
+    function abrirModalSalvarEstudo(segundos = 0) {
+      if (!estado.disciplines.length) {
+        mostrarToast('Cadastre ao menos uma matéria em Matérias & Tópicos primeiro.', 'aviso');
+        return;
+      }
+
+      const selDisc = document.getElementById('estudo-disciplina');
+      selDisc.innerHTML = estado.disciplines.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+      atualizarTopicosSalvarEstudo();
+
+      const totalMin = segundos > 0 ? Math.max(1, Math.round(segundos / 60)) : 25;
+      document.getElementById('estudo-horas').value = Math.floor(totalMin / 60);
+      document.getElementById('estudo-minutos').value = totalMin % 60;
+      document.getElementById('estudo-data').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('estudo-qtd-questoes').value = 0;
+      document.getElementById('estudo-qtd-acertos').value = 0;
+      document.getElementById('estudo-concluir-topico').checked = false;
+
+      selecionarCategoriaEstudo('Teoria');
+      document.getElementById('modal-salvar-estudo').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function atualizarTopicosSalvarEstudo() {
+      const discId = document.getElementById('estudo-disciplina').value;
+      const disc = getDisciplina(discId);
+      const selTop = document.getElementById('estudo-topico');
+      selTop.innerHTML = `<option value="">-- Geral da disciplina --</option>` +
+        (disc ? disc.topics : []).map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
+    }
+
+    function selecionarCategoriaEstudo(cat) {
+      categoriaEstudoSelecionada = cat;
+      document.querySelectorAll('.estudo-cat-btn').forEach(btn => {
+        const ativa = btn.dataset.cat === cat;
+        if (!ativa) {
+          btn.className = 'estudo-cat-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        } else if (cat === 'Teoria') {
+          btn.className = 'estudo-cat-btn py-2.5 px-3 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-800 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+        } else if (cat === 'Revisão') {
+          btn.className = 'estudo-cat-btn py-2.5 px-3 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+        } else {
+          btn.className = 'estudo-cat-btn py-2.5 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+        }
+      });
+    }
+
+    function confirmarSalvarEstudo() {
+      const discId = document.getElementById('estudo-disciplina').value;
+      const topicId = document.getElementById('estudo-topico').value || null;
+      const hrs = Math.max(0, parseInt(document.getElementById('estudo-horas').value, 10) || 0);
+      const mins = Math.max(0, parseInt(document.getElementById('estudo-minutos').value, 10) || 0);
+      const duracaoMin = (hrs * 60) + mins;
+      const dataIso = document.getElementById('estudo-data').value || new Date().toISOString().slice(0, 10);
+      const qtdQ = Math.max(0, parseInt(document.getElementById('estudo-qtd-questoes').value, 10) || 0);
+      const qtdA = Math.min(qtdQ, Math.max(0, parseInt(document.getElementById('estudo-qtd-acertos').value, 10) || 0));
+      const concluirTopico = document.getElementById('estudo-concluir-topico').checked;
+
+      if (duracaoMin <= 0 && qtdQ <= 0) {
+        mostrarToast('Informe ao menos 1 minuto de estudo ou questões resolvidas.', 'aviso');
+        return;
+      }
+
+      const nomeTop = getNomeTopico(discId, topicId);
+      estado.sessions.unshift({
+        id: gerarId('sess'),
+        roundId: '',
+        roundName: `${categoriaEstudoSelecionada}${topicId ? ` • ${nomeTop}` : ''}`,
+        date: dataIso,
+        category: categoriaEstudoSelecionada,
+        disciplineId: discId,
+        topicId,
+        durationMinutes: duracaoMin,
+        questionsCount: qtdQ,
+        correctCount: qtdA,
+        duvidasCount: 0,
+        errosCount: Math.max(0, qtdQ - qtdA)
+      });
+
+      const disc = getDisciplina(discId);
+      if (disc && topicId) {
+        const top = disc.topics.find(t => t.id === topicId);
+        if (top) {
+          top.lastStudy = dataIso;
+          if (categoriaEstudoSelecionada === 'Revisão') top.revisao = true;
+          if (qtdQ > 0) {
+            top.questoes = (top.questoes || 0) + qtdQ;
+            top.acertos = (top.acertos || 0) + qtdA;
+          }
+          if (concluirTopico) {
+            top.aula = true;
+            top.completedDate = dataIso;
+          }
+        }
+      }
+
+      zerarCronoEstudo();
+      salvarEstado();
+      fecharModal('modal-salvar-estudo');
+      mostrarToast(`Estudo registrado (${formatarMinutosTexto(duracaoMin)} • ${categoriaEstudoSelecionada})!`);
+
+      const abaAtiva = document.querySelector('.nav-btn.tab-active')?.dataset.tab;
+      if (abaAtiva === 'evolucao') renderEvolucao();
+      if (abaAtiva === 'painel') renderPainel();
+      if (abaAtiva === 'materias') renderMaterias();
+    }
+
+    // =========================================================================
+    // ABA EVOLUÇÃO COMPLETA (11 CARDS, GRÁFICOS E TABELA POR TÓPICO)
+    // =========================================================================
+    function formatarMinutosTexto(totalMin) {
+      const m = Math.max(0, Math.round(totalMin || 0));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      if (h === 0) return `${r}min`;
+      return `${h}h${String(r).padStart(2, '0')}min`;
+    }
+
+    function parseDataLocal(isoStr) {
+      if (!isoStr) return null;
+      const partes = isoStr.slice(0, 10).split('-').map(Number);
+      if (partes.length < 3 || !partes[0] || !partes[1] || !partes[2]) return null;
+      return new Date(partes[0], partes[1] - 1, partes[2], 12, 0, 0);
+    }
+
+    function formatarIsoLocal(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatarTempoRelativoDias(isoStr) {
+      const dt = parseDataLocal(isoStr);
+      if (!dt) return '—';
+      const agora = new Date();
+      const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 12, 0, 0);
+      const diff = Math.round((hoje - dt) / 86400000);
+      if (diff <= 0) return 'hoje';
+      if (diff === 1) return 'ontem';
+      return `há ${diff} dias`;
+    }
+
+    function mudarPeriodoEvolucao(periodo) {
+      periodoEvolucaoAtual = periodo;
+      renderEvolucao();
+    }
+
+    function toggleVerTodosTopicosEvolucao() {
+      mostrarTodosTopicosEvolucao = !mostrarTodosTopicosEvolucao;
+      renderEvolucao();
+    }
+
+    function destruirChartEvo(chave) {
+      if (chartsEvolucao[chave]) {
+        chartsEvolucao[chave].destroy();
+        delete chartsEvolucao[chave];
+      }
+    }
+
     function renderEvolucao() {
-      const ctxRod = document.getElementById('chart-evolucao-rodadas');
-      const ctxMat = document.getElementById('chart-evolucao-materias');
-      if (!ctxRod || !ctxMat) return;
+      // Atualiza estilo dos botões de filtro
+      document.querySelectorAll('.evo-periodo-btn').forEach(btn => {
+        if (btn.dataset.periodo === periodoEvolucaoAtual) {
+          btn.className = 'evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-2xs transition';
+        } else {
+          btn.className = 'evo-periodo-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
 
-      if (chartEvolucaoRodadas) chartEvolucaoRodadas.destroy();
-      if (chartEvolucaoMaterias) chartEvolucaoMaterias.destroy();
+      const agora = new Date();
+      const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 12, 0, 0);
+      let dataInicio = new Date(hoje);
+      let diasTotaisJanela = 30;
 
-      const ultimas = [...estado.sessions].reverse().slice(-12);
-      chartEvolucaoRodadas = new Chart(ctxRod, {
+      if (periodoEvolucaoAtual === '7d') {
+        diasTotaisJanela = 7;
+        dataInicio.setDate(hoje.getDate() - 6);
+      } else if (periodoEvolucaoAtual === '15d') {
+        diasTotaisJanela = 15;
+        dataInicio.setDate(hoje.getDate() - 14);
+      } else if (periodoEvolucaoAtual === '30d') {
+        diasTotaisJanela = 30;
+        dataInicio.setDate(hoje.getDate() - 29);
+      } else {
+        // Todo o período: pega a data mais antiga entre sessões e tópicos
+        const datasValidas = [];
+        estado.sessions.forEach(s => { const d = parseDataLocal(s.date); if (d) datasValidas.push(d); });
+        estado.disciplines.forEach(disc => disc.topics.forEach(t => {
+          const d1 = parseDataLocal(t.lastStudy); if (d1) datasValidas.push(d1);
+          const d2 = parseDataLocal(t.completedDate); if (d2) datasValidas.push(d2);
+        }));
+        if (datasValidas.length) {
+          dataInicio = new Date(Math.min(...datasValidas.map(d => d.getTime())));
+        }
+        diasTotaisJanela = Math.max(1, Math.round((hoje - dataInicio) / 86400000) + 1);
+      }
+
+      const sessoesPeriodo = estado.sessions.filter(s => {
+        const d = parseDataLocal(s.date);
+        if (!d) return false;
+        return periodoEvolucaoAtual === 'all' ? d <= hoje : (d >= dataInicio && d <= hoje);
+      });
+
+      // 1. DESEMPENHO GERAL
+      let qTotal = sessoesPeriodo.reduce((acc, s) => acc + (s.questionsCount || 0), 0);
+      let aTotal = sessoesPeriodo.reduce((acc, s) => acc + (s.correctCount || 0), 0);
+
+      // Em "Todo o período", inclui questões legadas cadastradas direto nos tópicos se não houver sessões suficientes
+      if (periodoEvolucaoAtual === 'all') {
+        let qLegado = 0, aLegado = 0;
+        estado.disciplines.forEach(d => d.topics.forEach(t => {
+          qLegado += (t.questoes || 0);
+          aLegado += (t.acertos || 0);
+        }));
+        if (qLegado > qTotal) {
+          qTotal = qLegado;
+          aTotal = aLegado;
+        }
+      }
+
+      const errosTotal = Math.max(0, qTotal - aTotal);
+      const pctAcerto = qTotal > 0 ? Math.round((aTotal / qTotal) * 100) : 0;
+
+      document.getElementById('evo-desempenho-pct').textContent = `${pctAcerto}%`;
+      document.getElementById('evo-desempenho-total').textContent = `${qTotal} questão(ões) resolvida(s)`;
+
+      destruirChartEvo('desempenhoGeral');
+      chartsEvolucao.desempenhoGeral = new Chart(document.getElementById('chart-evo-desempenho-geral'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Acertos', 'Erros'],
+          datasets: [{
+            data: qTotal > 0 ? [aTotal, errosTotal] : [0, 1],
+            backgroundColor: qTotal > 0 ? ['#10b981', '#ef4444'] : ['#e2e8f0', '#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '76%',
+          plugins: { legend: { display: false }, tooltip: { enabled: qTotal > 0 } }
+        }
+      });
+
+      // 2. TEMPO DE ESTUDO & 3. CONSTÂNCIA NOS ESTUDOS
+      const minutosTotais = sessoesPeriodo.reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
+      const diasUnicosEstudados = new Set(sessoesPeriodo.filter(s => (s.durationMinutes || 0) > 0 || (s.questionsCount || 0) > 0).map(s => s.date)).size;
+      const diasFalhados = Math.max(0, diasTotaisJanela - diasUnicosEstudados);
+      const constanciaPct = diasTotaisJanela > 0 ? Math.round((diasUnicosEstudados / diasTotaisJanela) * 100) : 0;
+      const mediaMinPorDiaEstudado = diasUnicosEstudados > 0 ? Math.round(minutosTotais / diasUnicosEstudados) : 0;
+
+      document.getElementById('evo-tempo-media').textContent = formatarMinutosTexto(mediaMinPorDiaEstudado);
+      document.getElementById('evo-tempo-dias-estudados').textContent = `${diasUnicosEstudados} dia(s)`;
+      document.getElementById('evo-tempo-dias-totais').textContent = `${diasTotaisJanela} dia(s)`;
+      document.getElementById('evo-tempo-total').textContent = formatarMinutosTexto(minutosTotais);
+
+      document.getElementById('evo-const-estudados').textContent = diasUnicosEstudados;
+      document.getElementById('evo-const-falhados').textContent = diasFalhados;
+      document.getElementById('evo-const-pct').textContent = `${constanciaPct}%`;
+
+      // 4. PROGRESSO NO EDITAL
+      let totalTopicosEdital = 0;
+      let topicosConcluidos = 0;
+      let concluidosNoPeriodo = 0;
+      estado.disciplines.forEach(d => d.topics.forEach(t => {
+        totalTopicosEdital++;
+        if (t.aula) {
+          topicosConcluidos++;
+          const dtConc = parseDataLocal(t.completedDate || t.lastStudy);
+          if (dtConc && dtConc >= dataInicio && dtConc <= hoje) {
+            concluidosNoPeriodo++;
+          }
+        }
+      }));
+      const topicosPendentes = Math.max(0, totalTopicosEdital - topicosConcluidos);
+      const pctEdital = totalTopicosEdital > 0 ? Math.round((topicosConcluidos / totalTopicosEdital) * 100) : 0;
+
+      document.getElementById('evo-edital-concluidos').textContent = topicosConcluidos;
+      document.getElementById('evo-edital-periodo').textContent = `· +${concluidosNoPeriodo} no período`;
+      document.getElementById('evo-edital-pendentes').textContent = topicosPendentes;
+      document.getElementById('evo-edital-pct').textContent = `${pctEdital}%`;
+
+      // AGRUPAMENTO TEMPORAL (POR DIA nos filtros curtos | POR MÊS em Todo o período)
+      const porMes = periodoEvolucaoAtual === 'all';
+      const labelAgrup = porMes ? 'Por mês' : 'Por dia';
+      document.getElementById('evo-tag-agrupamento-1').textContent = labelAgrup;
+      document.getElementById('evo-tag-agrupamento-2').textContent = labelAgrup;
+      document.getElementById('evo-tag-agrupamento-3').textContent = labelAgrup;
+
+      const buckets = [];
+      const bucketMap = {};
+
+      if (!porMes) {
+        const cursor = new Date(dataInicio);
+        while (cursor <= hoje) {
+          const iso = formatarIsoLocal(cursor);
+          const lbl = `${String(cursor.getDate()).padStart(2, '0')}/${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+          const item = { key: iso, label: lbl, minutos: 0, questoes: 0, acertos: 0 };
+          buckets.push(item);
+          bucketMap[iso] = item;
+          cursor.setDate(cursor.getDate() + 1);
+        }
+      } else {
+        const cursor = new Date(dataInicio.getFullYear(), dataInicio.getMonth(), 1, 12, 0, 0);
+        const fimMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12, 0, 0);
+        while (cursor <= fimMes) {
+          const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+          const lbl = `${String(cursor.getMonth() + 1).padStart(2, '0')}/${cursor.getFullYear()}`;
+          const item = { key, label: lbl, minutos: 0, questoes: 0, acertos: 0 };
+          buckets.push(item);
+          bucketMap[key] = item;
+          cursor.setMonth(cursor.getMonth() + 1);
+        }
+      }
+
+      sessoesPeriodo.forEach(s => {
+        if (!s.date) return;
+        const key = porMes ? s.date.slice(0, 7) : s.date.slice(0, 10);
+        if (bucketMap[key]) {
+          bucketMap[key].minutos += (s.durationMinutes || 0);
+          bucketMap[key].questoes += (s.questionsCount || 0);
+          bucketMap[key].acertos += (s.correctCount || 0);
+        }
+      });
+
+      const labelsTempo = buckets.map(b => b.label);
+      const horasSerie = buckets.map(b => Number((b.minutos / 60).toFixed(2)));
+      const questoesSerie = buckets.map(b => b.questoes);
+
+      const calcularMediaMovel = (arr, janela = 3) => arr.map((_, idx) => {
+        const ini = Math.max(0, idx - janela + 1);
+        const fatia = arr.slice(ini, idx + 1);
+        const soma = fatia.reduce((a, v) => a + v, 0);
+        return Number((soma / fatia.length).toFixed(2));
+      });
+
+      const mediaMovelHoras = calcularMediaMovel(horasSerie, 3);
+      const mediaMovelQuestoes = calcularMediaMovel(questoesSerie, 3);
+      const labelMM = porMes ? 'Média móvel (3 meses)' : 'Média móvel (3 dias)';
+
+      // 5. GRÁFICO: HORAS ESTUDADAS AO LONGO DO TEMPO
+      destruirChartEvo('horasTempo');
+      chartsEvolucao.horasTempo = new Chart(document.getElementById('chart-evo-horas-tempo'), {
+        data: {
+          labels: labelsTempo,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Horas estudadas',
+              data: horasSerie,
+              backgroundColor: '#6d28d9',
+              borderRadius: 6,
+              maxBarThickness: 32,
+              order: 2
+            },
+            {
+              type: 'line',
+              label: labelMM,
+              data: mediaMovelHoras,
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              borderDash: [5, 4],
+              borderWidth: 2.5,
+              pointRadius: 2,
+              tension: 0.35,
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, ticks: { callback: v => `${v}h`, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 6. GRÁFICO: QUESTÕES RESOLVIDAS AO LONGO DO TEMPO
+      destruirChartEvo('questoesTempo');
+      chartsEvolucao.questoesTempo = new Chart(document.getElementById('chart-evo-questoes-tempo'), {
+        data: {
+          labels: labelsTempo,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Questões resolvidas',
+              data: questoesSerie,
+              backgroundColor: '#10b981',
+              borderRadius: 6,
+              maxBarThickness: 32,
+              order: 2
+            },
+            {
+              type: 'line',
+              label: labelMM,
+              data: mediaMovelQuestoes,
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              borderDash: [5, 4],
+              borderWidth: 2.5,
+              pointRadius: 2,
+              tension: 0.35,
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 7. GRÁFICO: DESEMPENHO AO LONGO DO TEMPO
+      const desempenhoSerie = buckets.map(b => b.questoes > 0 ? Math.round((b.acertos / b.questoes) * 100) : null);
+      destruirChartEvo('desempenhoTempo');
+      chartsEvolucao.desempenhoTempo = new Chart(document.getElementById('chart-evo-desempenho-tempo'), {
         type: 'line',
         data: {
-          labels: ultimas.length
-            ? ultimas.map(s => (s.roundName || getNomeDisciplina(s.disciplineId)).slice(0, 20))
-            : ['Sem dados'],
+          labels: labelsTempo,
           datasets: [{
-            label: '% de Acertos',
-            data: ultimas.length
-              ? ultimas.map(s => s.questionsCount > 0 ? Math.round((s.correctCount / s.questionsCount) * 100) : 0)
-              : [0],
-            borderColor: '#4f46e5',
-            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+            label: '% de acerto',
+            data: desempenhoSerie,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
             fill: true,
-            tension: 0.3
+            spanGaps: true,
+            tension: 0.35,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#10b981'
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          scales: { y: { min: 0, max: 100 } }
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const b = buckets[ctx.dataIndex];
+                  return [`${ctx.parsed.y}% de acerto`, `${b.questoes} questões`];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { min: 0, max: 100, ticks: { callback: v => `${v}%`, font: { size: 11 } } }
+          }
         }
       });
 
-      const labelsMat = estado.disciplines.map(d => d.name.length > 22 ? d.name.slice(0, 22) + '…' : d.name);
-      const dadosMat = estado.disciplines.map(d => {
-        const { totalQ, totalA } = calcularEstatisticasDisciplina(d);
-        return totalQ > 0 ? Math.round((totalA / totalQ) * 100) : 0;
+      // 8. HORAS POR DISCIPLINA
+      const minPorDisc = {};
+      sessoesPeriodo.forEach(s => {
+        if (!s.disciplineId) return;
+        minPorDisc[s.disciplineId] = (minPorDisc[s.disciplineId] || 0) + (s.durationMinutes || 0);
       });
 
-      chartEvolucaoMaterias = new Chart(ctxMat, {
+      const listaDiscHoras = estado.disciplines
+        .map(d => ({ id: d.id, name: d.name, color: d.color || '#6366f1', minutos: minPorDisc[d.id] || 0 }))
+        .filter(item => item.minutos > 0)
+        .sort((a, b) => b.minutos - a.minutos);
+
+      const maxMinDisc = listaDiscHoras.length ? listaDiscHoras[0].minutos : 1;
+      const elDiscHoras = document.getElementById('evo-horas-disciplina-lista');
+      if (!listaDiscHoras.length) {
+        elDiscHoras.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Nenhuma hora registrada neste período. Use o botão <strong>Cronômetro</strong> ou <strong>Registrar Estudo</strong>.</p>`;
+      } else {
+        elDiscHoras.innerHTML = listaDiscHoras.map(item => {
+          const larguraPct = Math.max(4, Math.round((item.minutos / maxMinDisc) * 100));
+          return `
+            <div class="grid grid-cols-12 items-center gap-3">
+              <div class="col-span-4 sm:col-span-3 text-xs sm:text-sm font-medium text-slate-600 truncate" title="${escapeHtml(item.name)}">
+                ${escapeHtml(item.name)}
+              </div>
+              <div class="col-span-5 sm:col-span-7 bg-slate-100 h-3 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${larguraPct}%; background-color: ${escapeHtml(item.color)}"></div>
+              </div>
+              <div class="col-span-3 sm:col-span-2 text-right text-xs sm:text-sm font-bold text-slate-800">
+                ${formatarMinutosTexto(item.minutos)}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 9. RITMO SEMANAL (DOM A SÁB)
+      const diasSemanaLabels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      const diasSemanaCompletos = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+      const minPorDiaSemana = [0, 0, 0, 0, 0, 0, 0];
+
+      sessoesPeriodo.forEach(s => {
+        const dt = parseDataLocal(s.date);
+        if (dt) minPorDiaSemana[dt.getDay()] += (s.durationMinutes || 0);
+      });
+
+      const maxDiaMin = Math.max(...minPorDiaSemana);
+      const melhorDiaIdx = minPorDiaSemana.indexOf(maxDiaMin);
+      document.getElementById('evo-ritmo-melhor-dia').innerHTML = maxDiaMin > 0
+        ? `Seu melhor dia é <strong class="text-emerald-700">${diasSemanaCompletos[melhorDiaIdx]}</strong>, com <strong>${formatarMinutosTexto(maxDiaMin)}</strong>`
+        : `Nenhuma hora registrada neste período.`;
+
+      destruirChartEvo('ritmoSemanal');
+      chartsEvolucao.ritmoSemanal = new Chart(document.getElementById('chart-evo-ritmo-semanal'), {
         type: 'bar',
         data: {
-          labels: labelsMat,
+          labels: diasSemanaLabels,
           datasets: [{
-            label: '% Aproveitamento',
-            data: dadosMat,
+            label: 'Horas',
+            data: minPorDiaSemana.map(m => Number((m / 60).toFixed(2))),
             backgroundColor: '#10b981',
-            borderRadius: 8
+            borderRadius: 6,
+            maxBarThickness: 28
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          scales: { y: { min: 0, max: 100 } }
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => formatarMinutosTexto(minPorDiaSemana[ctx.dataIndex]) } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, ticks: { callback: v => `${v}h`, font: { size: 11 } } }
+          }
         }
       });
+
+      // 10. TEMPO POR CATEGORIA (TEORIA, REVISÃO, QUESTÕES)
+      const catMinutos = { Teoria: 0, 'Revisão': 0, 'Questões': 0 };
+      sessoesPeriodo.forEach(s => {
+        const cat = s.category || 'Questões';
+        if (catMinutos[cat] !== undefined) catMinutos[cat] += (s.durationMinutes || 0);
+        else catMinutos['Questões'] += (s.durationMinutes || 0);
+      });
+
+      const somaCatMin = catMinutos.Teoria + catMinutos['Revisão'] + catMinutos['Questões'];
+      document.getElementById('evo-cat-total-centro').textContent = formatarMinutosTexto(somaCatMin);
+
+      destruirChartEvo('categorias');
+      chartsEvolucao.categorias = new Chart(document.getElementById('chart-evo-categorias'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Teoria', 'Revisão', 'Questões'],
+          datasets: [{
+            data: somaCatMin > 0 ? [catMinutos.Teoria, catMinutos['Revisão'], catMinutos['Questões']] : [1],
+            backgroundColor: somaCatMin > 0 ? ['#7c3aed', '#ef4444', '#22c55e'] : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '74%',
+          plugins: { legend: { display: false }, tooltip: { enabled: somaCatMin > 0 } }
+        }
+      });
+
+      const catsInfo = [
+        { nome: 'Teoria', cor: '#7c3aed', min: catMinutos.Teoria },
+        { nome: 'Revisão', cor: '#ef4444', min: catMinutos['Revisão'] },
+        { nome: 'Questões', cor: '#22c55e', min: catMinutos['Questões'] }
+      ];
+      document.getElementById('evo-categorias-legenda').innerHTML = catsInfo.map(c => {
+        const pct = somaCatMin > 0 ? Math.round((c.min / somaCatMin) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 font-medium text-slate-700">
+              <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${c.cor}"></span>
+              ${c.nome}
+            </span>
+            <div class="flex items-center gap-4">
+              <strong class="text-slate-900">${pct}%</strong>
+              <span class="text-slate-500 w-16 text-right">${formatarMinutosTexto(c.min)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 11. TABELA DE DESEMPENHO POR TÓPICO (DO PIOR PARA O MELHOR)
+      const tempoTopicoPeriodo = {};
+      sessoesPeriodo.forEach(s => {
+        if (s.topicMinutes && typeof s.topicMinutes === 'object') {
+          Object.entries(s.topicMinutes).forEach(([tId, m]) => {
+            tempoTopicoPeriodo[tId] = (tempoTopicoPeriodo[tId] || 0) + (m || 0);
+          });
+        } else if (s.topicId) {
+          tempoTopicoPeriodo[s.topicId] = (tempoTopicoPeriodo[s.topicId] || 0) + (s.durationMinutes || 0);
+        }
+      });
+
+      const linhasTopicos = [];
+      estado.disciplines.forEach(d => {
+        d.topics.forEach(t => {
+          const minTop = tempoTopicoPeriodo[t.id] || 0;
+          const qTop = t.questoes || 0;
+          const aTop = t.acertos || 0;
+          if (qTop > 0 || minTop > 0) {
+            const pct = qTop > 0 ? Math.round((aTop / qTop) * 100) : null;
+            linhasTopicos.push({
+              disciplina: d.name,
+              topico: t.name,
+              tempoMin: minTop,
+              questoes: qTop,
+              pct,
+              ultimoEstudo: t.lastStudy || ''
+            });
+          }
+        });
+      });
+
+      linhasTopicos.sort((a, b) => {
+        if (a.pct === null && b.pct === null) return b.tempoMin - a.tempoMin;
+        if (a.pct === null) return 1;
+        if (b.pct === null) return -1;
+        if (a.pct !== b.pct) return a.pct - b.pct;
+        return b.questoes - a.questoes;
+      });
+
+      const tbodyTop = document.getElementById('evo-tabela-topicos-body');
+      const footerTop = document.getElementById('evo-topicos-footer');
+
+      if (!linhasTopicos.length) {
+        tbodyTop.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">Nenhum tópico com questões ou tempo registrado ainda.</td></tr>`;
+        footerTop.classList.add('hidden');
+      } else {
+        const limite = 7;
+        const visiveis = mostrarTodosTopicosEvolucao ? linhasTopicos : linhasTopicos.slice(0, limite);
+
+        tbodyTop.innerHTML = visiveis.map(row => {
+          const badgePct = row.pct === null
+            ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">—</span>`
+            : row.pct >= 80
+              ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">${row.pct}%</span>`
+              : row.pct >= 60
+                ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">${row.pct}%</span>`
+                : `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">${row.pct}%</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-4 text-xs text-slate-500 max-w-[180px] truncate" title="${escapeHtml(row.disciplina)}">${escapeHtml(row.disciplina)}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800 max-w-xs truncate" title="${escapeHtml(row.topico)}">${escapeHtml(row.topico)}</td>
+              <td class="py-3 px-4 text-center text-xs text-slate-600 font-medium">${formatarMinutosTexto(row.tempoMin)}</td>
+              <td class="py-3 px-4 text-center text-xs font-semibold text-slate-700">${row.questoes}</td>
+              <td class="py-3 px-4 text-center">${badgePct}</td>
+              <td class="py-3 px-4 text-right text-xs text-slate-500">${formatarTempoRelativoDias(row.ultimoEstudo)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        if (linhasTopicos.length > limite) {
+          footerTop.classList.remove('hidden');
+          document.getElementById('btn-evo-ver-todos-topicos').innerHTML = mostrarTodosTopicosEvolucao
+            ? `Mostrar menos <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>`
+            : `Ver todos os tópicos (${linhasTopicos.length}) <i data-lucide="external-link" class="w-3.5 h-3.5"></i>`;
+        } else {
+          footerTop.classList.add('hidden');
+        }
+      }
+
+      lucide.createIcons();
     }
 
     function renderHistorico() {
