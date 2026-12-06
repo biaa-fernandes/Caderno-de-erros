@@ -11,6 +11,74 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    /* Estilos extras para Resumos, Conteúdos e Migração do Edital */
+    .paste-zone.dragover {
+      border-color: #4f46e5;
+      background-color: #eef2ff;
+    }
+    .preview-img {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 0.5rem;
+      margin-top: 0.625rem;
+      border: 1px solid #cbd5e1;
+      cursor: zoom-in;
+    }
+    .rendered-note {
+      margin-top: 0.625rem;
+      padding: 0.75rem;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      overflow-x: auto;
+    }
+    .rendered-note table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5rem;
+      background-color: #ffffff;
+      font-size: 0.8rem;
+    }
+    .rendered-note th, .rendered-note td {
+      border: 1px solid #cbd5e1;
+      padding: 0.375rem 0.625rem;
+      text-align: left;
+    }
+    .rendered-note th {
+      background-color: #f1f5f9;
+      font-weight: 600;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background-color: #ffffff;
+      border-radius: 0.75rem;
+      max-width: 900px;
+      width: 100%;
+      max-height: 90vh;
+      overflow: auto;
+      padding: 1rem;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15);
+    }
+    .modal-box img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      border-radius: 0.5rem;
+    }
     body {
       font-family: 'Inter', sans-serif;
       background-color: #f8fafc;
@@ -89,6 +157,12 @@
           <i data-lucide="timer" class="w-4 h-4"></i> Cronômetro
         </button>
       <nav class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl" id="main-nav">
+        <button onclick="navegar('resumos')" data-tab="resumos" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-4 h-4"></i> Resumos
+        </button>
+        <button onclick="navegar('conteudos')" data-tab="conteudos" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i> Conteúdos
+        </button>
         <button onclick="navegar('painel')" data-tab="painel" class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Painel
         </button>
@@ -626,6 +700,171 @@
     </section>
 
     <!-- =====================================================================
+         ABA 7: RESUMOS (INCLUI MIGRAÇÃO DE NOTAS DO EDITAL)
+    ====================================================================== -->
+    <section id="view-resumos" class="view-section hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Resumos & Notas Estruturadas</h2>
+          <p class="text-sm text-slate-500">Crie resumos em HTML/tabelas ou texto e mova as notas <code>notesHtml</code> que estavam dentro dos tópicos do edital.</p>
+        </div>
+        <button onclick="moverTodosResumosDoEdital()" id="btn-mover-todos-resumos" class="hidden px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold rounded-xl flex items-center gap-1.5 transition">
+          <i data-lucide="arrow-right-circle" class="w-4 h-4"></i> Mover todos do Edital (<span id="qtd-resumos-edital">0</span>)
+        </button>
+      </div>
+
+      <!-- RESUMOS PENDENTES DE MOVER DO EDITAL -->
+      <div id="painel-resumos-edital" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-amber-950 flex items-center gap-1.5">
+            <i data-lucide="inbox" class="w-4 h-4 text-amber-600"></i> Notas / Resumos encontrados nos tópicos deste edital
+          </h3>
+          <span class="text-xs text-amber-700">Mover limpa o bloco de nota do tópico e centraliza aqui</span>
+        </div>
+        <div id="lista-resumos-edital" class="space-y-2"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- FORMULÁRIO DE RESUMO -->
+        <form id="form-resumo" onsubmit="salvarResumo(event)" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="titulo-form-resumo" class="font-bold text-slate-800 text-sm">Novo Resumo</h3>
+            <button type="button" onclick="limparFormResumo()" class="text-xs text-slate-400 hover:text-slate-700">Limpar</button>
+          </div>
+          <input type="hidden" id="resumo-edit-id" />
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Título *</label>
+            <input type="text" id="resumo-titulo" required placeholder="Ex: Crase — Regra prática e exceções" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Matéria</label>
+            <select id="resumo-disciplina" onchange="atualizarTopicosResumoForm()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tópico do Edital</label>
+            <select id="resumo-topico" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Formato</label>
+            <select id="resumo-formato" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500">
+              <option value="html">HTML / Tabela / Formatação rica</option>
+              <option value="texto">Texto simples</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Conteúdo do Resumo *</label>
+            <textarea id="resumo-corpo" rows="7" required placeholder="Cole HTML, tabelas ou escreva seu resumo..." class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl outline-none focus:border-indigo-500"></textarea>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+            Salvar Resumo
+          </button>
+        </form>
+
+        <!-- LISTA DE RESUMOS -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="busca-resumo" oninput="renderResumos()" placeholder="Buscar resumo por título, tópico ou conteúdo..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:border-indigo-500" />
+            <select id="filtro-resumo-disciplina" onchange="renderResumos()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none"></select>
+          </div>
+          <div id="lista-resumos" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         ABA 8: CONTEÚDOS (LINKS GOOGLE DRIVE & PRINTS/PNGS)
+    ====================================================================== -->
+    <section id="view-conteudos" class="view-section hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Conteúdos — Drive & Prints</h2>
+          <p class="text-sm text-slate-500">Salve links do Google Drive e prints/imagens (via arquivo ou <code>Ctrl+V</code>) organizados por matéria e tópico.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- FORMULÁRIO DE CONTEÚDO -->
+        <form id="form-conteudo" onsubmit="salvarConteudo(event)" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="titulo-form-conteudo" class="font-bold text-slate-800 text-sm">Novo Conteúdo</h3>
+            <button type="button" onclick="limparFormConteudo()" class="text-xs text-slate-400 hover:text-slate-700">Limpar</button>
+          </div>
+          <input type="hidden" id="conteudo-edit-id" />
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo</label>
+            <select id="conteudo-tipo" onchange="alternarCamposConteudo()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500">
+              <option value="drive">Link do Google Drive</option>
+              <option value="imagem">Print / Imagem (PNG, JPG, WebP)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Título *</label>
+            <input type="text" id="conteudo-titulo" required placeholder="Ex: Planilha / Resumo no Drive ou Quadro MARPOL" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Matéria</label>
+            <select id="conteudo-disciplina" onchange="atualizarTopicosConteudoForm()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tópico do Edital</label>
+            <select id="conteudo-topico" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div id="bloco-conteudo-drive">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Link do Google Drive *</label>
+            <input type="url" id="conteudo-url" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+          </div>
+
+          <div id="bloco-conteudo-imagem" class="hidden space-y-2">
+            <label class="block text-xs font-semibold text-slate-700">Print / Imagem</label>
+            <div id="conteudo-paste-zone" tabindex="0"
+                 onpaste="handlePasteConteudo(event)"
+                 onclick="document.getElementById('conteudo-arquivo').click()"
+                 class="paste-zone border-2 border-dashed border-slate-300 bg-slate-50 rounded-xl p-3 text-center cursor-pointer transition">
+              <p class="text-xs text-slate-600 font-medium">Clique aqui e pressione <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[10px] font-bold">Ctrl + V</kbd></p>
+              <span class="text-[11px] text-indigo-600 hover:underline">ou clique para escolher um arquivo de imagem</span>
+            </div>
+            <input type="file" id="conteudo-arquivo" accept="image/*" onchange="handleUploadConteudo(event)" class="hidden" />
+            <img id="conteudo-preview-img" src="" onclick="abrirZoomImagem(this.src)" class="preview-img hidden" alt="Prévia do conteúdo" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Observação</label>
+            <textarea id="conteudo-obs" rows="2" placeholder="Anotações rápidas sobre este arquivo ou print..." class="w-full p-2.5 text-xs border border-slate-300 rounded-xl outline-none focus:border-indigo-500"></textarea>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+            Salvar Conteúdo
+          </button>
+        </form>
+
+        <!-- LISTA DE CONTEÚDOS -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="busca-conteudo" oninput="renderConteudos()" placeholder="Buscar título, tópico ou obs..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:border-indigo-500" />
+            <select id="filtro-conteudo-tipo" onchange="renderConteudos()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none">
+              <option value="todos">Todos os tipos</option>
+              <option value="drive">Google Drive</option>
+              <option value="imagem">Prints / Imagens</option>
+            </select>
+            <select id="filtro-conteudo-disciplina" onchange="renderConteudos()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none"></select>
+          </div>
+          <div id="lista-conteudos" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
          ABA 6: HISTÓRICO & BACKUP JSON
     ====================================================================== -->
     <section id="view-historico" class="view-section hidden space-y-6">
@@ -1068,6 +1307,8 @@
       base.sessions = [];
       base.rounds = [];
       base.rodadasGuiadas = [];
+      base.resumos = [];
+      base.conteudos = [];
       return base;
     }
 
@@ -1395,6 +1636,8 @@
     // quanto o formato novo (rodadasGuiadas) sem perder nenhum dado.
     function normalizarEstado(raw, usarEditalPadraoSeVazio = true) {
       const base = JSON.parse(JSON.stringify(ESTADO_PADRAO));
+      base.resumos = Array.isArray(raw.resumos) ? raw.resumos : [];
+      base.conteudos = Array.isArray(raw.conteudos) ? raw.conteudos : [];
       if (!raw || typeof raw !== 'object') return base;
 
       base.theme = raw.theme || base.theme;
@@ -4877,6 +5120,433 @@ E) R$ 11.576,25`;
     renderSeletorConcursos();
     atualizarBadgesGlobais();
     navegar('rodadas-guiadas');
+  
+    // =========================================================================
+    // RESUMOS, CONTEÚDOS (DRIVE & PRINTS) E MOVIMENTAÇÃO DO EDITAL
+    // =========================================================================
+    let conteudoImagemTemp = '';
+
+    // Integra as novas abas na função navegar()
+    const _navegarOriginal = navegar;
+    navegar = function(tab) {
+      _navegarOriginal(tab);
+      if (tab === 'resumos') {
+        popularSelectsResumos();
+        renderResumos();
+      }
+      if (tab === 'conteudos') {
+        popularSelectsConteudos();
+        alternarCamposConteudo();
+        renderConteudos();
+      }
+      lucide.createIcons();
+    };
+
+    function obterNotasEmTopicosEdital() {
+      const encontrados = [];
+      (estado.disciplines || []).forEach((disc, dIdx) => {
+        (disc.topics || []).forEach((top, tIdx) => {
+          const html = (top.notesHtml || '').trim();
+          if (html) {
+            encontrados.push({
+              dIdx,
+              tIdx,
+              disciplineId: disc.id,
+              disciplineName: disc.name,
+              topicId: top.id,
+              topicName: top.name,
+              html
+            });
+          }
+        });
+      });
+      return encontrados;
+    }
+
+    function moverResumoDoEdital(dIdx, tIdx) {
+      const disc = estado.disciplines[dIdx];
+      const top = disc?.topics?.[tIdx];
+      if (!top) return;
+
+      const html = (top.notesHtml || '').trim();
+      if (!html) return;
+
+      estado.resumos = estado.resumos || [];
+      estado.resumos.unshift({
+        id: gerarId('res'),
+        titulo: `${top.name} — ${disc.name}`,
+        disciplineId: disc.id,
+        topicId: top.id,
+        topicName: top.name,
+        formato: 'html',
+        corpo: html,
+        atualizadoEm: new Date().toISOString()
+      });
+
+      top.notesHtml = '';
+      salvarEstado();
+      renderResumos();
+      renderMaterias();
+      mostrarToast(`Resumo de "${top.name}" movido para a aba Resumos!`);
+    }
+
+    function moverTodosResumosDoEdital() {
+      const itens = obterNotasEmTopicosEdital();
+      if (!itens.length) return;
+      [...itens].reverse().forEach(item => moverResumoDoEdital(item.dIdx, item.tIdx));
+    }
+
+    function popularSelectsResumos() {
+      const selDisc = document.getElementById('resumo-disciplina');
+      const filtroDisc = document.getElementById('filtro-resumo-disciplina');
+      const prevForm = selDisc.value;
+      const prevFiltro = filtroDisc.value;
+
+      const opts = estado.disciplines.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+      selDisc.innerHTML = `<option value="">-- Geral / Sem matéria --</option>` + opts;
+      filtroDisc.innerHTML = `<option value="todas">Todas as matérias</option>` + opts;
+
+      if (prevForm) selDisc.value = prevForm;
+      if (prevFiltro) filtroDisc.value = prevFiltro;
+      atualizarTopicosResumoForm();
+    }
+
+    function atualizarTopicosResumoForm() {
+      const discId = document.getElementById('resumo-disciplina').value;
+      const selTop = document.getElementById('resumo-topico');
+      const disc = getDisciplina(discId);
+      selTop.innerHTML = `<option value="">-- Geral da matéria --</option>` +
+        (disc ? disc.topics.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') : '');
+    }
+
+    function limparFormResumo() {
+      document.getElementById('form-resumo').reset();
+      document.getElementById('resumo-edit-id').value = '';
+      document.getElementById('titulo-form-resumo').textContent = 'Novo Resumo';
+      atualizarTopicosResumoForm();
+    }
+
+    function salvarResumo(event) {
+      event.preventDefault();
+      estado.resumos = estado.resumos || [];
+
+      const editId = document.getElementById('resumo-edit-id').value;
+      const discId = document.getElementById('resumo-disciplina').value;
+      const topicId = document.getElementById('resumo-topico').value;
+
+      const item = {
+        id: editId || gerarId('res'),
+        titulo: document.getElementById('resumo-titulo').value.trim(),
+        disciplineId: discId,
+        topicId,
+        topicName: topicId ? getNomeTopico(discId, topicId) : '',
+        formato: document.getElementById('resumo-formato').value,
+        corpo: document.getElementById('resumo-corpo').value,
+        atualizadoEm: new Date().toISOString()
+      };
+
+      if (editId) {
+        const idx = estado.resumos.findIndex(r => r.id === editId);
+        if (idx >= 0) estado.resumos[idx] = item;
+      } else {
+        estado.resumos.unshift(item);
+      }
+
+      salvarEstado();
+      limparFormResumo();
+      renderResumos();
+      mostrarToast('Resumo salvo!');
+    }
+
+    function editarResumo(id) {
+      const r = (estado.resumos || []).find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('resumo-edit-id').value = r.id;
+      document.getElementById('titulo-form-resumo').textContent = 'Editar Resumo';
+      document.getElementById('resumo-titulo').value = r.titulo;
+      document.getElementById('resumo-disciplina').value = r.disciplineId || '';
+      atualizarTopicosResumoForm();
+      document.getElementById('resumo-topico').value = r.topicId || '';
+      document.getElementById('resumo-formato').value = r.formato || 'html';
+      document.getElementById('resumo-corpo').value = r.corpo || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function excluirResumo(id) {
+      if (!confirm('Excluir este resumo?')) return;
+      estado.resumos = (estado.resumos || []).filter(x => x.id !== id);
+      salvarEstado();
+      renderResumos();
+    }
+
+    function renderResumos() {
+      // Bloco de notas pendentes de mover do edital
+      const pendentesEdital = obterNotasEmTopicosEdital();
+      const painelEdital = document.getElementById('painel-resumos-edital');
+      const btnTodos = document.getElementById('btn-mover-todos-resumos');
+      const listaEdital = document.getElementById('lista-resumos-edital');
+
+      if (pendentesEdital.length > 0) {
+        painelEdital.classList.remove('hidden');
+        btnTodos.classList.remove('hidden');
+        document.getElementById('qtd-resumos-edital').textContent = pendentesEdital.length;
+        listaEdital.innerHTML = pendentesEdital.map(item => `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs">
+            <div>
+              <strong class="text-slate-900">${escapeHtml(item.topicName)}</strong>
+              <span class="text-slate-500 ml-2">• ${escapeHtml(item.disciplineName)}</span>
+            </div>
+            <button onclick="moverResumoDoEdital(${item.dIdx}, ${item.tIdx})" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg transition">
+              Mover para Resumos
+            </button>
+          </div>
+        `).join('');
+      } else {
+        painelEdital.classList.add('hidden');
+        btnTodos.classList.add('hidden');
+      }
+
+      const busca = (document.getElementById('busca-resumo')?.value || '').trim().toLowerCase();
+      const fDisc = document.getElementById('filtro-resumo-disciplina')?.value || 'todas';
+      const listaEl = document.getElementById('lista-resumos');
+
+      const resumos = (estado.resumos || []).filter(r => {
+        if (fDisc !== 'todas' && r.disciplineId !== fDisc) return false;
+        if (!busca) return true;
+        const nomeDisc = r.disciplineId ? getNomeDisciplina(r.disciplineId) : '';
+        const alvo = `${r.titulo} ${nomeDisc} ${r.topicName || ''} ${r.corpo || ''}`.toLowerCase();
+        return alvo.includes(busca);
+      });
+
+      if (!resumos.length) {
+        listaEl.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Nenhum resumo encontrado. Crie um ao lado ou mova notas do edital.</div>`;
+        return;
+      }
+
+      listaEl.innerHTML = resumos.map(r => {
+        const nomeDisc = r.disciplineId ? getNomeDisciplina(r.disciplineId) : 'Geral';
+        const nomeTop = r.topicId ? getNomeTopico(r.disciplineId, r.topicId, r.topicName) : (r.topicName || '');
+        const corpoHtml = r.formato === 'html'
+          ? r.corpo
+          : `<pre class="m-0 whitespace-pre-wrap font-sans">${escapeHtml(r.corpo)}</pre>`;
+
+        return `
+          <article class="border border-slate-200 rounded-xl p-4 bg-white space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(r.titulo)}</h4>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  <span class="px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 text-indigo-700 rounded-full">${escapeHtml(nomeDisc)}</span>
+                  ${nomeTop ? `<span class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded-full">${escapeHtml(nomeTop)}</span>` : ''}
+                  <span class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-500 rounded-full">${r.formato === 'html' ? 'HTML/Tabela' : 'Texto'}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="editarResumo('${r.id}')" class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Editar</button>
+                <button onclick="excluirResumo('${r.id}')" class="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg">Excluir</button>
+              </div>
+            </div>
+            <div class="rendered-note">${corpoHtml}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // --- CONTEÚDOS (DRIVE & PRINTS) ---
+    function popularSelectsConteudos() {
+      const selDisc = document.getElementById('conteudo-disciplina');
+      const filtroDisc = document.getElementById('filtro-conteudo-disciplina');
+      const prevForm = selDisc.value;
+      const prevFiltro = filtroDisc.value;
+
+      const opts = estado.disciplines.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+      selDisc.innerHTML = `<option value="">-- Geral / Sem matéria --</option>` + opts;
+      filtroDisc.innerHTML = `<option value="todas">Todas as matérias</option>` + opts;
+
+      if (prevForm) selDisc.value = prevForm;
+      if (prevFiltro) filtroDisc.value = prevFiltro;
+      atualizarTopicosConteudoForm();
+    }
+
+    function atualizarTopicosConteudoForm() {
+      const discId = document.getElementById('conteudo-disciplina').value;
+      const selTop = document.getElementById('conteudo-topico');
+      const disc = getDisciplina(discId);
+      selTop.innerHTML = `<option value="">-- Geral da matéria --</option>` +
+        (disc ? disc.topics.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') : '');
+    }
+
+    function alternarCamposConteudo() {
+      const isImg = document.getElementById('conteudo-tipo').value === 'imagem';
+      document.getElementById('bloco-conteudo-drive').classList.toggle('hidden', isImg);
+      document.getElementById('bloco-conteudo-imagem').classList.toggle('hidden', !isImg);
+      document.getElementById('conteudo-url').required = !isImg;
+    }
+
+    async function processarImagemConteudo(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      conteudoImagemTemp = await comprimirImagemDataUrl(file, 1200, 0.85);
+      const img = document.getElementById('conteudo-preview-img');
+      img.src = conteudoImagemTemp;
+      img.classList.remove('hidden');
+      mostrarToast('Imagem carregada!');
+    }
+
+    function handlePasteConteudo(event) {
+      const items = (event.clipboardData || window.clipboardData)?.items || [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          event.preventDefault();
+          const file = item.getAsFile();
+          if (file) processarImagemConteudo(file);
+          return;
+        }
+      }
+    }
+
+    function handleUploadConteudo(event) {
+      const file = event.target.files?.[0];
+      if (file) processarImagemConteudo(file);
+    }
+
+    function limparFormConteudo() {
+      document.getElementById('form-conteudo').reset();
+      document.getElementById('conteudo-edit-id').value = '';
+      document.getElementById('titulo-form-conteudo').textContent = 'Novo Conteúdo';
+      conteudoImagemTemp = '';
+      const img = document.getElementById('conteudo-preview-img');
+      img.src = '';
+      img.classList.add('hidden');
+      alternarCamposConteudo();
+      atualizarTopicosConteudoForm();
+    }
+
+    function salvarConteudo(event) {
+      event.preventDefault();
+      estado.conteudos = estado.conteudos || [];
+
+      const editId = document.getElementById('conteudo-edit-id').value;
+      const tipo = document.getElementById('conteudo-tipo').value;
+      const url = document.getElementById('conteudo-url').value.trim();
+      const discId = document.getElementById('conteudo-disciplina').value;
+      const topicId = document.getElementById('conteudo-topico').value;
+
+      if (tipo === 'imagem' && !conteudoImagemTemp) {
+        mostrarToast('Cole (Ctrl+V) ou selecione uma imagem antes de salvar.', 'aviso');
+        return;
+      }
+
+      const item = {
+        id: editId || gerarId('cnt'),
+        tipo,
+        titulo: document.getElementById('conteudo-titulo').value.trim(),
+        disciplineId: discId,
+        topicId,
+        topicName: topicId ? getNomeTopico(discId, topicId) : '',
+        url: tipo === 'drive' ? url : '',
+        imagem: tipo === 'imagem' ? conteudoImagemTemp : '',
+        obs: document.getElementById('conteudo-obs').value.trim(),
+        atualizadoEm: new Date().toISOString()
+      };
+
+      if (editId) {
+        const idx = estado.conteudos.findIndex(c => c.id === editId);
+        if (idx >= 0) estado.conteudos[idx] = item;
+      } else {
+        estado.conteudos.unshift(item);
+      }
+
+      salvarEstado();
+      limparFormConteudo();
+      renderConteudos();
+      mostrarToast('Conteúdo salvo!');
+    }
+
+    function editarConteudo(id) {
+      const c = (estado.conteudos || []).find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('conteudo-edit-id').value = c.id;
+      document.getElementById('titulo-form-conteudo').textContent = 'Editar Conteúdo';
+      document.getElementById('conteudo-tipo').value = c.tipo;
+      alternarCamposConteudo();
+      document.getElementById('conteudo-titulo').value = c.titulo;
+      document.getElementById('conteudo-disciplina').value = c.disciplineId || '';
+      atualizarTopicosConteudoForm();
+      document.getElementById('conteudo-topico').value = c.topicId || '';
+      document.getElementById('conteudo-url').value = c.url || '';
+      document.getElementById('conteudo-obs').value = c.obs || '';
+      conteudoImagemTemp = c.imagem || '';
+      const img = document.getElementById('conteudo-preview-img');
+      if (conteudoImagemTemp) {
+        img.src = conteudoImagemTemp;
+        img.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function excluirConteudo(id) {
+      if (!confirm('Excluir este conteúdo?')) return;
+      estado.conteudos = (estado.conteudos || []).filter(x => x.id !== id);
+      salvarEstado();
+      renderConteudos();
+    }
+
+    function renderConteudos() {
+      const busca = (document.getElementById('busca-conteudo')?.value || '').trim().toLowerCase();
+      const fTipo = document.getElementById('filtro-conteudo-tipo')?.value || 'todos';
+      const fDisc = document.getElementById('filtro-conteudo-disciplina')?.value || 'todas';
+      const listaEl = document.getElementById('lista-conteudos');
+
+      const itens = (estado.conteudos || []).filter(c => {
+        if (fTipo !== 'todos' && c.tipo !== fTipo) return false;
+        if (fDisc !== 'todas' && c.disciplineId !== fDisc) return false;
+        if (!busca) return true;
+        const nomeDisc = c.disciplineId ? getNomeDisciplina(c.disciplineId) : '';
+        const alvo = `${c.titulo} ${nomeDisc} ${c.topicName || ''} ${c.obs || ''} ${c.url || ''}`.toLowerCase();
+        return alvo.includes(busca);
+      });
+
+      if (!itens.length) {
+        listaEl.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Nenhum conteúdo salvo ainda. Adicione um link do Google Drive ou cole um print com Ctrl+V.</div>`;
+        return;
+      }
+
+      listaEl.innerHTML = itens.map(c => {
+        const isDrive = c.tipo === 'drive';
+        const nomeDisc = c.disciplineId ? getNomeDisciplina(c.disciplineId) : 'Geral';
+        const nomeTop = c.topicId ? getNomeTopico(c.disciplineId, c.topicId, c.topicName) : (c.topicName || '');
+
+        return `
+          <article class="border border-slate-200 rounded-xl p-4 bg-white space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(c.titulo)}</h4>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${isDrive ? 'bg-emerald-50 text-emerald-700' : 'bg-purple-50 text-purple-700'}">
+                    ${isDrive ? 'Google Drive' : 'Print / Imagem'}
+                  </span>
+                  <span class="px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 text-indigo-700 rounded-full">${escapeHtml(nomeDisc)}</span>
+                  ${nomeTop ? `<span class="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded-full">${escapeHtml(nomeTop)}</span>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${isDrive && c.url ? `
+                  <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg">Abrir Drive</a>
+                ` : ''}
+                <button onclick="editarConteudo('${c.id}')" class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Editar</button>
+                <button onclick="excluirConteudo('${c.id}')" class="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg">Excluir</button>
+              </div>
+            </div>
+            ${c.obs ? `<p class="text-xs text-slate-600">${escapeHtml(c.obs)}</p>` : ''}
+            ${!isDrive && c.imagem ? `<img src="${c.imagem}" onclick="abrirZoomImagem(this.src)" class="preview-img" alt="${escapeHtml(c.titulo)}" />` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
   </script>
 </body>
 </html>
