@@ -3721,50 +3721,33 @@ E) R$ 11.576,25`;
       renderCadernoErros();
       mostrarToast('Bizu salvo com sucesso!');
     }
-    let bizuFotoAtualId = null;
-
-    function abrirSeletorFotoBizu(id) {
-      bizuFotoAtualId = id;
-      const input = document.getElementById('input-foto-bizu');
-      if (input) {
-        input.value = '';
-        input.click();
-      }
-    }
-
+    
     async function inserirImagemNoEditorBizu(id, file) {
-      const editor = document.getElementById(`bizu-editor-${id}`);
-      if (!editor || !file) return;
-      try {
-        const dataUrl = await comprimirImagemDataUrl(file, 900, 0.82);
-        editor.focus();
-        const imgHtml = `<img src="${dataUrl}" onclick="abrirZoomImagem(this.src)" alt="Foto do Bizu" /><div><br></div>`;
-        document.execCommand('insertHTML', false, imgHtml);
-        mostrarToast('Foto adicionada! Clique em "Salvar Bizu" para gravar.');
-      } catch (err) {
-        mostrarToast('Não foi possível processar a imagem.', 'erro');
-      }
-    }
+  const editor = document.getElementById(`bizu-editor-${id}`);
+  if (!editor || !file) return;
+  try {
+    // Qualidade 0.72 e largura 800px mantêm tabelas legíveis gastando ~60% menos espaço no localStorage
+    const dataUrl = await comprimirImagemDataUrl(file, 800, 0.72);
+    
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = 'Foto do Bizu';
+    img.setAttribute('onclick', 'abrirZoomImagem(this.src)');
 
-    function aoSelecionarFotoBizu(event) {
-      const file = event.target.files?.[0];
-      if (file && bizuFotoAtualId) {
-        inserirImagemNoEditorBizu(bizuFotoAtualId, file);
-      }
-    }
+    const espaco = document.createElement('div');
+    espaco.innerHTML = '<br>';
 
-    function colarFotoNoBizu(event, id) {
-      const items = (event.clipboardData || window.clipboardData)?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type && item.type.indexOf('image') !== -1) {
-          event.preventDefault();
-          const file = item.getAsFile();
-          if (file) inserirImagemNoEditorBizu(id, file);
-          return;
-        }
-      }
-    }
+    editor.appendChild(img);
+    editor.appendChild(espaco);
+
+    // Salva automaticamente no estado logo após inserir a foto
+    salvarBizuErro(id);
+    mostrarToast('Foto adicionada e salva no Bizu!');
+  } catch (err) {
+    mostrarToast('Não foi possível processar a imagem.', 'erro');
+  }
+}
+    
     function alterarMotivoErro(id, reasonId) {
       const erro = estado.errors.find(e => e.id === id);
       if (!erro) return;
