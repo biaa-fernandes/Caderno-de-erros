@@ -110,6 +110,16 @@
     }
     .bizu-editor ul { list-style-type: disc; padding-left: 1.25rem; margin: 0.25rem 0; }
     .bizu-editor ol { list-style-type: decimal; padding-left: 1.25rem; margin: 0.25rem 0; }
+    .bizu-editor ol { list-style-type: decimal; padding-left: 1.25rem; margin: 0.25rem 0; }
+    .bizu-editor img {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 0.5rem;
+      border: 1px solid #cbd5e1;
+      margin: 0.5rem 0;
+      display: block;
+      cursor: zoom-in;
+    }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
@@ -440,7 +450,7 @@
 
       <!-- SUB-VIEW C: MODO RESOLUÇÃO "PAPEL & CANETA" -->
       <div id="rg-sub-resolver" class="hidden space-y-5">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sticky top-[104px] z-20">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <button onclick="sairModoResolucao()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Salvar rascunho e voltar">
@@ -3671,6 +3681,7 @@ E) R$ 11.576,25`;
                        contenteditable="true"
                        data-placeholder="Escreva aqui o gabarito, por que você errou e qual o macete / regra para acertar na próxima..."
                        onkeydown="if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){ event.preventDefault(); salvarBizuErro('${e.id}'); }"
+                       onpaste="colarFotoNoBizu(event, '${e.id}')"
                        class="bizu-editor min-h-[76px] p-3 text-sm text-slate-800 outline-none leading-relaxed">${htmlBizu}</div>
                 </div>
 
@@ -3678,6 +3689,9 @@ E) R$ 11.576,25`;
                   <span class="text-[11px] text-slate-400">Dica: selecione um trecho e clique nos botões acima (ou use Ctrl+B, Ctrl+I, Ctrl+U)</span>
                   <button onclick="salvarBizuErro('${e.id}')" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition">
                     Salvar Bizu
+                    <button type="button" onclick="abrirSeletorFotoBizu('${e.id}')" class="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-slate-100">
+                    + Foto
+                    </button>
                   </button>
                 </div>
               </div>
