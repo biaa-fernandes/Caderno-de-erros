@@ -3454,10 +3454,10 @@ E) R$ 11.576,25`;
     }
 
     function prepararHtmlBizu(conteudo) {
-      if (!conteudo) return '';
-      const temTagsHtml = /<[a-z][\s\S]*>/i.test(conteudo);
-      return temTagsHtml ? conteudo : escapeHtml(conteudo).replace(/\n/g, '<br>');
-    }
+  if (!conteudo) return '';
+  const temTagsHtml = /<(p|div|br|b|strong|i|em|u|ul|ol|li|span|img|sup|sub|table)\b/i.test(conteudo);
+  return temTagsHtml ? conteudo : escapeHtml(conteudo).replace(/\n/g, '<br>');
+}
 
     function formatarBizu(id, comando, valor = null) {
       const editor = document.getElementById(`bizu-editor-${id}`);
@@ -3721,6 +3721,65 @@ E) R$ 11.576,25`;
       renderCadernoErros();
       mostrarToast('Bizu salvo com sucesso!');
     }
+    let bizuIdFotoPendente = null;
+
+function abrirSeletorFotoBizu(id) {
+  bizuIdFotoPendente = id;
+  const input = document.getElementById('input-foto-bizu');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+function aoSelecionarFotoBizu(event) {
+  const file = event.target.files?.[0];
+  if (file && bizuIdFotoPendente) {
+    inserirImagemNoEditorBizu(bizuIdFotoPendente, file);
+  }
+  bizuIdFotoPendente = null;
+}
+
+function colarFotoNoBizu(event, id) {
+  const items = (event.clipboardData || window.clipboardData)?.items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const file = item.getAsFile();
+      if (file) inserirImagemNoEditorBizu(id, file);
+      return;
+    }
+  }
+}
+
+async function inserirImagemNoEditorBizu(id, file) {
+  const editor = document.getElementById(`bizu-editor-${id}`);
+  if (!editor || !file) return;
+  try {
+    const dataUrl = await comprimirImagemDataUrl(file, 800, 0.72);
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+      throw new Error('Imagem inválida');
+    }
+
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = 'Foto do Bizu';
+    img.setAttribute('onclick', 'abrirZoomImagem(this.src)');
+
+    const espaco = document.createElement('div');
+    espaco.innerHTML = '<br>';
+
+    editor.appendChild(img);
+    editor.appendChild(espaco);
+
+    salvarBizuErro(id);
+    mostrarToast('Foto adicionada e salva no Bizu!');
+  } catch (err) {
+    console.error(err);
+    mostrarToast('Não foi possível processar a imagem.', 'erro');
+  }
+}
     function inserirImagemNoCampoBizu(dataUrl) {
   // Troque '#campo-anotacoes-bizu' pelo seletor real do seu campo de anotações
   const editor = document.querySelector('#campo-anotacoes-bizu, [data-bizu-notas], .bizu-notas');
