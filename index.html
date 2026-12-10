@@ -1399,6 +1399,8 @@
     </div>
   </div>
 
+  <input type="file" id="input-foto-bizu" accept="image/*" class="hidden" onchange="aoSelecionarFotoBizu(event)" />
+
   <!-- =======================================================================
        JAVASCRIPT COMPLETO DA APLICAÇÃO
   ======================================================================== -->
@@ -3448,7 +3450,7 @@ E) R$ 11.576,25`;
       if (!html) return false;
       const tmp = document.createElement('div');
       tmp.innerHTML = html;
-      return tmp.textContent.trim().length > 0;
+      return tmp.textContent.trim().length > 0 || tmp.querySelector('img') !== null;
     }
 
     function prepararHtmlBizu(conteudo) {
@@ -3687,12 +3689,14 @@ E) R$ 11.576,25`;
 
                 <div class="flex items-center justify-between">
                   <span class="text-[11px] text-slate-400">Dica: selecione um trecho e clique nos botões acima (ou use Ctrl+B, Ctrl+I, Ctrl+U)</span>
-                  <button onclick="salvarBizuErro('${e.id}')" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition">
-                    Salvar Bizu
-                    <button type="button" onclick="abrirSeletorFotoBizu('${e.id}')" class="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-slate-100">
-                    + Foto
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="abrirSeletorFotoBizu('${e.id}')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition">
+                      + Foto
                     </button>
-                  </button>
+                    <button type="button" onclick="salvarBizuErro('${e.id}')" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition">
+                      Salvar Bizu
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -3716,6 +3720,50 @@ E) R$ 11.576,25`;
       salvarEstado();
       renderCadernoErros();
       mostrarToast('Bizu salvo com sucesso!');
+    }
+    let bizuFotoAtualId = null;
+
+    function abrirSeletorFotoBizu(id) {
+      bizuFotoAtualId = id;
+      const input = document.getElementById('input-foto-bizu');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    async function inserirImagemNoEditorBizu(id, file) {
+      const editor = document.getElementById(`bizu-editor-${id}`);
+      if (!editor || !file) return;
+      try {
+        const dataUrl = await comprimirImagemDataUrl(file, 900, 0.82);
+        editor.focus();
+        const imgHtml = `<img src="${dataUrl}" onclick="abrirZoomImagem(this.src)" alt="Foto do Bizu" /><div><br></div>`;
+        document.execCommand('insertHTML', false, imgHtml);
+        mostrarToast('Foto adicionada! Clique em "Salvar Bizu" para gravar.');
+      } catch (err) {
+        mostrarToast('Não foi possível processar a imagem.', 'erro');
+      }
+    }
+
+    function aoSelecionarFotoBizu(event) {
+      const file = event.target.files?.[0];
+      if (file && bizuFotoAtualId) {
+        inserirImagemNoEditorBizu(bizuFotoAtualId, file);
+      }
+    }
+
+    function colarFotoNoBizu(event, id) {
+      const items = (event.clipboardData || window.clipboardData)?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.indexOf('image') !== -1) {
+          event.preventDefault();
+          const file = item.getAsFile();
+          if (file) inserirImagemNoEditorBizu(id, file);
+          return;
+        }
+      }
     }
     function alterarMotivoErro(id, reasonId) {
       const erro = estado.errors.find(e => e.id === id);
