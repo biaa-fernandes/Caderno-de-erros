@@ -3721,7 +3721,55 @@ E) R$ 11.576,25`;
       renderCadernoErros();
       mostrarToast('Bizu salvo com sucesso!');
     }
-    
+    function inserirImagemNoCampoBizu(dataUrl) {
+  // Troque '#campo-anotacoes-bizu' pelo seletor real do seu campo de anotações
+  const editor = document.querySelector('#campo-anotacoes-bizu, [data-bizu-notas], .bizu-notas');
+  if (!editor) return;
+
+  editor.focus();
+  const img = document.createElement('img');
+  img.src = dataUrl;
+  img.style.maxWidth = '100%';
+  img.style.height = 'auto';
+  img.style.borderRadius = '8px';
+  img.style.display = 'block';
+  img.style.margin = '8px 0';
+
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(img);
+    range.setStartAfter(img);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } else {
+    editor.appendChild(img);
+  }
+
+  // Dispara input/change caso seu app salve automaticamente nesses eventos
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+document.addEventListener('paste', (e) => {
+  const editor = e.target.closest?.('#campo-anotacoes-bizu, [data-bizu-notas], .bizu-notas');
+  if (!editor) return;
+
+  const items = e.clipboardData?.items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => inserirImagemNoCampoBizu(ev.target.result);
+      reader.readAsDataURL(file);
+      return;
+    }
+  }
+});
+
     async function inserirImagemNoEditorBizu(id, file) {
   const editor = document.getElementById(`bizu-editor-${id}`);
   if (!editor || !file) return;
